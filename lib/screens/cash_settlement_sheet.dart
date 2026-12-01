@@ -62,13 +62,17 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
     _loadData();
   }
 
+  String get _outletCode => DatabaseHelper.resolveOutletCode(widget.branchName);
+
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     final settlement = await DatabaseHelper.instance.getShiftCashSettlement(
       initialCash: _initialCash,
+      outletCode: _outletCode,
     );
     final expensesList = await DatabaseHelper.instance.getExpenses(
       date: DateTime.now(),
+      outletCode: _outletCode,
     );
 
     if (mounted) {
@@ -283,6 +287,7 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                   expenseDate: DateTime.now(),
                   category: selectedCategory,
                   amount: nominal,
+                  outletCode: _outletCode,
                   notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
                 );
                 await DatabaseHelper.instance.insertExpense(newExpense);

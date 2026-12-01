@@ -15,6 +15,14 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
+  /// Konversi nama cabang ('Cabang 1', 'Cabang 2') atau kode ('SD01', 'SD02') menjadi kode outlet baku
+  static String resolveOutletCode(String branchOrCode) {
+    if (branchOrCode.contains('2') || branchOrCode.toUpperCase().contains('SD02')) {
+      return 'SD02';
+    }
+    return 'SD01';
+  }
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDB('sarjana_degan_pos.db');
@@ -107,6 +115,29 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE Products ADD COLUMN imagePath TEXT');
     } catch (_) {}
 
+    // Pastikan kolom outletCode tersedia pada Transactions & Expenses (migrasi aman pemisahan cabang)
+    try {
+      await db.execute("ALTER TABLE Transactions ADD COLUMN outletCode TEXT DEFAULT 'SD01'");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE Expenses ADD COLUMN outletCode TEXT DEFAULT 'SD01'");
+    } catch (_) {}
+
+    // Backfill data lama yang belum memiliki outletCode
+    await db.rawUpdate('''
+      UPDATE Transactions
+      SET outletCode = CASE
+        WHEN invoiceNumber LIKE '%SD02%' OR notes LIKE '%SD02%' THEN 'SD02'
+        ELSE 'SD01'
+      END
+      WHERE outletCode IS NULL OR outletCode = ''
+    ''');
+    await db.rawUpdate('''
+      UPDATE Expenses
+      SET outletCode = 'SD01'
+      WHERE outletCode IS NULL OR outletCode = ''
+    ''');
+
     // Sinkronkan 21 menu resmi Sarjana Degan dari papan menu
     await _syncOfficialMenu(db);
 
@@ -153,6 +184,7 @@ class DatabaseHelper {
         changeAmount INTEGER NOT NULL DEFAULT 0,
         paymentMethod TEXT NOT NULL,
         cashierName TEXT DEFAULT 'Staf Kasir',
+        outletCode TEXT NOT NULL DEFAULT 'SD01',
         notes TEXT
       )
     ''');
@@ -190,6 +222,7 @@ class DatabaseHelper {
         expenseDate TEXT NOT NULL,
         category TEXT NOT NULL,
         amount INTEGER NOT NULL,
+        outletCode TEXT NOT NULL DEFAULT 'SD01',
         notes TEXT
       )
     ''');
@@ -400,21 +433,26 @@ class DatabaseHelper {
     });
   }
 
-  Future<List<TransactionModel>> getTransactions({DateTime? date}) async {
+  Future<List<TransactionModel>> getTransactions({DateTime? date, String? outletCode}) async {
     final db = await instance.database;
-    String? whereClause;
-    List<dynamic>? whereArgs;
+    final whereClauses = <String>[];
+    final whereArgs = <dynamic>[];
 
     if (date != null) {
       final ymd = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      whereClause = "transactionDate LIKE ?";
-      whereArgs = ['$ymd%'];
+      whereClauses.add('transactionDate LIKE ?');
+      whereArgs.add('$ymd%');
+    }
+
+    if (outletCode != null && outletCode.isNotEmpty && outletCode != 'all') {
+      whereClauses.add('outletCode = ?');
+      whereArgs.add(outletCode);
     }
 
     final txRows = await db.query(
       'Transactions',
-      where: whereClause,
-      whereArgs: whereArgs,
+      where: whereClauses.isEmpty ? null : whereClauses.join(' AND '),
+      whereArgs: whereArgs.isEmpty ? null : whereArgs,
       orderBy: 'id DESC',
     );
 
@@ -480,21 +518,26 @@ class DatabaseHelper {
     return await db.insert('Expenses', expense.toMap());
   }
 
-  Future<List<Expense>> getExpenses({DateTime? date}) async {
+  Future<List<Expense>> getExpenses({DateTime? date, String? outletCode}) async {
     final db = await instance.database;
-    String? whereClause;
-    List<dynamic>? whereArgs;
+    final whereClauses = <String>[];
+    final whereArgs = <dynamic>[];
 
     if (date != null) {
       final ymd = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      whereClause = "expenseDate LIKE ?";
-      whereArgs = ['$ymd%'];
+      whereClauses.add('expenseDate LIKE ?');
+      whereArgs.add('$ymd%');
+    }
+
+    if (outletCode != null && outletCode.isNotEmpty && outletCode != 'all') {
+      whereClauses.add('outletCode = ?');
+      whereArgs.add(outletCode);
     }
 
     final maps = await db.query(
       'Expenses',
-      where: whereClause,
-      whereArgs: whereArgs,
+      where: whereClauses.isEmpty ? null : whereClauses.join(' AND '),
+      whereArgs: whereArgs.isEmpty ? null : whereArgs,
       orderBy: 'id DESC',
     );
     return maps.map((m) => Expense.fromMap(m)).toList();
@@ -508,16 +551,19 @@ class DatabaseHelper {
   // ==========================================
   // RINGKASAN HARIAN (OMZET, PENGELUARAN, KAS BERSIH)
   // ==========================================
-  Future<Map<String, int>> getDailySummary(DateTime date) async {
+  Future<Map<String, int>> getDailySummary(DateTime date, {String? outletCode}) async {
     final db = await instance.database;
     final ymd = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final filterByOutlet = outletCode != null && outletCode.isNotEmpty && outletCode != 'all';
+    final outletSql = filterByOutlet ? ' AND outletCode = ?' : '';
+    final args = <dynamic>['$ymd%', if (filterByOutlet) outletCode];
 
     // Total Omzet
     final txResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalRev, COUNT(id) as totalTx 
       FROM Transactions 
-      WHERE transactionDate LIKE ?
-    ''', ['$ymd%']);
+      WHERE transactionDate LIKE ?$outletSql
+    ''', args);
 
     final totalRev = (txResult.first['totalRev'] as num?)?.toInt() ?? 0;
     final totalTx = (txResult.first['totalTx'] as num?)?.toInt() ?? 0;
@@ -526,8 +572,8 @@ class DatabaseHelper {
     final expResult = await db.rawQuery('''
       SELECT SUM(amount) as totalExp 
       FROM Expenses 
-      WHERE expenseDate LIKE ?
-    ''', ['$ymd%']);
+      WHERE expenseDate LIKE ?$outletSql
+    ''', args);
 
     final totalExp = (expResult.first['totalExp'] as num?)?.toInt() ?? 0;
     final netCash = totalRev - totalExp;
@@ -547,17 +593,21 @@ class DatabaseHelper {
   Future<Map<String, dynamic>> getShiftCashSettlement({
     DateTime? date,
     int initialCash = 100000,
+    String? outletCode,
   }) async {
     final db = await instance.database;
     final targetDate = date ?? DateTime.now();
     final ymd = '${targetDate.year}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')}';
+    final filterByOutlet = outletCode != null && outletCode.isNotEmpty && outletCode != 'all';
+    final outletSql = filterByOutlet ? ' AND outletCode = ?' : '';
+    final args = <dynamic>['$ymd%', if (filterByOutlet) outletCode];
 
     // 1. Penjualan Tunai
     final cashResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalCash, COUNT(id) as countCash 
       FROM Transactions 
-      WHERE transactionDate LIKE ? AND paymentMethod = 'Tunai'
-    ''', ['$ymd%']);
+      WHERE transactionDate LIKE ? AND paymentMethod = 'Tunai'$outletSql
+    ''', args);
 
     final totalCash = (cashResult.first['totalCash'] as num?)?.toInt() ?? 0;
     final countCash = (cashResult.first['countCash'] as num?)?.toInt() ?? 0;
@@ -566,8 +616,8 @@ class DatabaseHelper {
     final qrisResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalQris, COUNT(id) as countQris 
       FROM Transactions 
-      WHERE transactionDate LIKE ? AND paymentMethod = 'QRIS'
-    ''', ['$ymd%']);
+      WHERE transactionDate LIKE ? AND paymentMethod = 'QRIS'$outletSql
+    ''', args);
 
     final totalQris = (qrisResult.first['totalQris'] as num?)?.toInt() ?? 0;
     final countQris = (qrisResult.first['countQris'] as num?)?.toInt() ?? 0;
@@ -576,8 +626,8 @@ class DatabaseHelper {
     final expResult = await db.rawQuery('''
       SELECT SUM(amount) as totalExp 
       FROM Expenses 
-      WHERE expenseDate LIKE ?
-    ''', ['$ymd%']);
+      WHERE expenseDate LIKE ?$outletSql
+    ''', args);
 
     final totalExp = (expResult.first['totalExp'] as num?)?.toInt() ?? 0;
 
@@ -599,6 +649,7 @@ class DatabaseHelper {
 
     return {
       'date': ymd,
+      'outletCode': outletCode ?? 'all',
       'initialCash': initialCash,
       'cashRevenue': totalCash,
       'cashTxCount': countCash,
@@ -613,13 +664,16 @@ class DatabaseHelper {
   }
 
   /// Ringkasan Keuangan & Estimasi Laba Kotor Khusus Owner
-  Future<Map<String, dynamic>> getOwnerProfitSummary({DateTime? date}) async {
+  Future<Map<String, dynamic>> getOwnerProfitSummary({DateTime? date, String? outletCode}) async {
     final db = await instance.database;
     final targetDate = date ?? DateTime.now();
     final ymd =
         '${targetDate.year}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')}';
 
-    final settlement = await getShiftCashSettlement(date: targetDate);
+    final settlement = await getShiftCashSettlement(date: targetDate, outletCode: outletCode);
+    final filterByOutlet = outletCode != null && outletCode.isNotEmpty && outletCode != 'all';
+    final outletSql = filterByOutlet ? ' AND t.outletCode = ?' : '';
+    final args = <dynamic>['$ymd%', if (filterByOutlet) outletCode];
 
     // Hitung total HPP (Cost of Goods Sold) dari item terjual hari ini
     final cogsResult = await db.rawQuery('''
@@ -627,8 +681,8 @@ class DatabaseHelper {
       FROM TransactionItems ti
       INNER JOIN Transactions t ON ti.transactionId = t.id
       LEFT JOIN Products p ON ti.productId = p.id
-      WHERE t.transactionDate LIKE ?
-    ''', ['$ymd%']);
+      WHERE t.transactionDate LIKE ?$outletSql
+    ''', args);
 
     final totalCogs = (cogsResult.first['totalCogs'] as num?)?.toInt() ?? 0;
     final totalRevenue = settlement['totalRevenue'] as int? ?? 0;

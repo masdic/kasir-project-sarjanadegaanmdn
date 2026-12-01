@@ -1263,10 +1263,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
     );
   }
 
-  String get _outletCode {
-    if (widget.branchName.contains('2')) return 'SD02';
-    return 'SD01';
-  }
+  String get _outletCode => DatabaseHelper.resolveOutletCode(widget.branchName);
 
   void _openCashierCheckTransfersModal() {
     showModalBottomSheet(
@@ -1603,6 +1600,7 @@ class _PaymentModalSheetState extends State<_PaymentModalSheet> {
             : (_nominalBayar >= widget.totalPrice ? _nominalBayar - widget.totalPrice : 0),
         paymentMethod: _paymentMethod,
         cashierName: '${widget.branchName} â€¢ Shift ${widget.shiftName}',
+        outletCode: widget.outletCode,
         notes: 'Outlet: ${widget.outletCode}',
         items: items,
       );

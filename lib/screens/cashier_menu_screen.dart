@@ -92,7 +92,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
 
   Future<void> _loadLiveStats() async {
     await SoundService.instance.loadSettings(force: true);
-    final data = await DatabaseHelper.instance.getShiftCashSettlement();
+    final outletCode = DatabaseHelper.resolveOutletCode(widget.branchName);
+    final data = await DatabaseHelper.instance.getShiftCashSettlement(outletCode: outletCode);
     final prods = await DatabaseHelper.instance.getProducts();
     if (mounted) {
       setState(() {

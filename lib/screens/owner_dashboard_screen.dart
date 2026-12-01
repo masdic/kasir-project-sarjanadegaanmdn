@@ -24,9 +24,12 @@ class OwnerDashboardScreen extends StatefulWidget {
 
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   int _selectedTab = 0;
+  String _selectedBranch = 'all'; // 'all', 'SD01', 'SD02'
   bool _isLoading = true;
 
   Map<String, dynamic> _summary = {};
+  Map<String, dynamic> _branch1Summary = {};
+  Map<String, dynamic> _branch2Summary = {};
   List<Product> _products = [];
   List<Map<String, dynamic>> _transfers = [];
   List<TransactionModel> _transactions = [];
@@ -49,14 +52,19 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     setState(() => _isLoading = true);
     try {
       final db = DatabaseHelper.instance;
-      final summary = await db.getOwnerProfitSummary();
+      final now = DateTime.now();
+      final summary = await db.getOwnerProfitSummary(date: now, outletCode: _selectedBranch);
+      final b1 = await db.getOwnerProfitSummary(date: now, outletCode: 'SD01');
+      final b2 = await db.getOwnerProfitSummary(date: now, outletCode: 'SD02');
       final products = await db.getProducts(query: null);
       final transfers = await db.getAllStockTransfers();
-      final txs = await db.getTransactions(date: DateTime.now());
-      final exps = await db.getExpenses(date: DateTime.now());
+      final txs = await db.getTransactions(date: now, outletCode: _selectedBranch);
+      final exps = await db.getExpenses(date: now, outletCode: _selectedBranch);
       if (mounted) {
         setState(() {
           _summary = summary;
+          _branch1Summary = b1;
+          _branch2Summary = b2;
           _products = products;
           _transfers = transfers;
           _transactions = txs;
@@ -67,6 +75,61 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  String get _selectedBranchLabel {
+    switch (_selectedBranch) {
+      case 'SD01':
+        return 'CABANG 1 (ALUN-ALUN)';
+      case 'SD02':
+        return 'CABANG 2 (PASAR BESAR)';
+      default:
+        return 'SEMUA CABANG';
+    }
+  }
+
+  Widget _buildBranchFilterBar() {
+    final options = [
+      ('all', 'Semua Cabang'),
+      ('SD01', 'Cabang 1 • Alun-Alun'),
+      ('SD02', 'Cabang 2 • Pasar Besar'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: options.map((opt) {
+            final isSelected = _selectedBranch == opt.$1;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(
+                  opt.$2,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : _navyDark,
+                  ),
+                ),
+                selected: isSelected,
+                selectedColor: _emeraldDark,
+                backgroundColor: Colors.white,
+                side: BorderSide(
+                  color: isSelected ? _emeraldDark : const Color(0xFFCBD5E1),
+                ),
+                onSelected: (val) {
+                  if (val && _selectedBranch != opt.$1) {
+                    setState(() => _selectedBranch = opt.$1);
+                    _loadOwnerData();
+                  }
+                },
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
   }
 
   String _rp(int nominal) {
@@ -252,6 +315,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _buildBranchFilterBar(),
         // Hero Laba Bersih & Omzet
         Container(
           width: double.infinity,
@@ -267,9 +331,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'ESTIMASI LABA BERSIH HARI INI',
-                style: TextStyle(color: Color(0xFF6EE7B7), fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+              Text(
+                'ESTIMASI LABA BERSIH HARI INI • $_selectedBranchLabel',
+                style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
               ),
               const SizedBox(height: 6),
               Text(
@@ -303,7 +367,136 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             _metricCard('Sisa Stok Kelapa', '$coconutStock Butir', 'Siap Jual & Racik', Icons.eco_outlined, const Color(0xFF0D9488)),
           ],
         ),
+        const SizedBox(height: 20),
+
+        // Perbandingan Performa Cabang 1 vs Cabang 2
+        _buildBranchComparisonSection(isWide),
       ],
+    );
+  }
+
+  Widget _buildBranchComparisonSection(bool isWide) {
+    final c1 = _buildBranchCompareCard(
+      title: 'Cabang 1 • Alun-Alun',
+      code: 'SD01',
+      accentColor: _emeraldDark,
+      data: _branch1Summary,
+    );
+    final c2 = _buildBranchCompareCard(
+      title: 'Cabang 2 • Pasar Besar',
+      code: 'SD02',
+      accentColor: const Color(0xFF2563EB),
+      data: _branch2Summary,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Perbandingan Performa Cabang Hari Ini',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark),
+        ),
+        const SizedBox(height: 10),
+        if (isWide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: c1),
+              const SizedBox(width: 12),
+              Expanded(child: c2),
+            ],
+          )
+        else
+          Column(
+            children: [
+              c1,
+              const SizedBox(height: 12),
+              c2,
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBranchCompareCard({
+    required String title,
+    required String code,
+    required Color accentColor,
+    required Map<String, dynamic> data,
+  }) {
+    final rev = data['totalRevenue'] as int? ?? 0;
+    final txCount = data['transactionCount'] as int? ?? 0;
+    final gross = data['grossProfit'] as int? ?? 0;
+    final exp = data['totalExpenses'] as int? ?? 0;
+    final net = data['netProfit'] as int? ?? 0;
+    final deposit = data['depositCash'] as int? ?? 100000;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accentColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  code,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: accentColor),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _navyDark),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                '$txCount Nota',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+              ),
+            ],
+          ),
+          const Divider(height: 18, color: Color(0xFFE2E8F0)),
+          _compareRow('Omzet Hari Ini', _rp(rev), _navyDark, bold: true),
+          _compareRow('Laba Kotor', _rp(gross), const Color(0xFF2563EB)),
+          _compareRow('Biaya Lapak', '-${_rp(exp)}', _amber),
+          _compareRow('Laba Bersih', _rp(net), accentColor, bold: true),
+          const Divider(height: 14, color: Color(0xFFF1F5F9)),
+          _compareRow('Wajib Setor Kasir', _rp(deposit), const Color(0xFF475569)),
+        ],
+      ),
+    );
+  }
+
+  Widget _compareRow(String label, String value, Color valueColor, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -569,6 +762,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _buildBranchFilterBar(),
         Text('Riwayat Transaksi Hari Ini (${_transactions.length} Nota)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
         const SizedBox(height: 10),
         if (_transactions.isEmpty)
@@ -579,7 +773,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 child: ListTile(
                   leading: Icon(tx.paymentMethod == 'QRIS' ? Icons.qr_code_2 : Icons.payments_outlined, color: _emeraldDark),
                   title: Text('${tx.invoiceNumber} • ${_rp(tx.totalAmount)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  subtitle: Text('${tx.paymentMethod} • ${tx.cashierName}', style: const TextStyle(fontSize: 11.5)),
+                  subtitle: Text('[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}', style: const TextStyle(fontSize: 11.5)),
                 ),
               )),
         const SizedBox(height: 20),
@@ -593,7 +787,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.receipt_outlined, color: _amber),
                   title: Text('${ex.category} • -${_rp(ex.amount)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  subtitle: Text(ex.notes ?? '-', style: const TextStyle(fontSize: 11.5)),
+                  subtitle: Text('[${ex.outletCode}] • ${ex.notes ?? '-'}', style: const TextStyle(fontSize: 11.5)),
                 ),
               )),
       ],
