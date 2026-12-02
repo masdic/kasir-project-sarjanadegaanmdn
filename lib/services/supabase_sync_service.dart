@@ -243,7 +243,7 @@ class SupabaseSyncService {
   /// Kirim snapshot stok produk milik cabang aktif ke tabel branch_stocks
   Future<void> pushBranchStocks(String outletCode) async {
     if (!isConfigured) return;
-    final products = await DatabaseHelper.instance.getProducts();
+    final products = await DatabaseHelper.instance.getProducts(outletCode: outletCode);
     if (products.isEmpty) return;
 
     final nowIso = DateTime.now().toIso8601String();

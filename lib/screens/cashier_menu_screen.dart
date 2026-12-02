@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'cashier_pos_screen.dart';
 import 'cash_settlement_sheet.dart';
+import 'cashier_history_sheet.dart';
 import '../database/database_helper.dart';
 import '../models/product.dart';
 import '../services/sound_service.dart';
@@ -50,6 +51,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
   int _liveCoconutStock = 0;
   int _liveTxCount = 0;
   List<Product> _products = [];
+  List<Map<String, dynamic>> _pendingTransfers = [];
+  bool _hasShownTransferPopup = false;
   String _searchQuery = '';
 
   // ── Warna Tema (Palet Chili POS Clean Green) ───────────────────────────────
@@ -97,7 +100,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
     // Coba sinkronkan antrean lokal ke Supabase di background jika ada sinyal
     unawaited(SupabaseSyncService.instance.syncNow(currentOutletCode: outletCode));
     final data = await DatabaseHelper.instance.getShiftCashSettlement(outletCode: outletCode);
-    final prods = await DatabaseHelper.instance.getProducts();
+    final prods = await DatabaseHelper.instance.getProducts(outletCode: outletCode);
+    final pending = await DatabaseHelper.instance.getPendingTransfers(widget.branchName);
     if (mounted) {
       setState(() {
         _notifLowStock = SoundService.instance.notifLowStock;
@@ -114,8 +118,164 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
         _liveCoconutStock = data['coconutStock'] as int? ?? 0;
         _liveTxCount = data['transactionCount'] as int? ?? 0;
         _products = prods;
+        _pendingTransfers = pending;
       });
+      if (pending.isNotEmpty && !_hasShownTransferPopup) {
+        _hasShownTransferPopup = true;
+        if (_notifStockIncoming) {
+          SoundService.instance.playTransactionChime();
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showPendingTransfersPopup();
+        });
+      }
     }
+  }
+
+  void _showPendingTransfersPopup() {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.local_shipping_rounded, color: Color(0xFFD97706), size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Kiriman Kelapa dari Owner',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textDark),
+                    ),
+                    Text(
+                      '${widget.branchName} • ${_pendingTransfers.length} menunggu terima',
+                      style: const TextStyle(fontSize: 11.5, color: _textMuted, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 420,
+            child: _pendingTransfers.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Text(
+                      'Tidak ada kiriman kelapa berstatus PENDING untuk cabang ini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _textMuted, fontSize: 13),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: _pendingTransfers.map((trf) {
+                        final id = trf['id'] as int;
+                        final productId = trf['productId'] as int;
+                        final productName = trf['productName']?.toString() ?? 'Kelapa';
+                        final sentQty = trf['sentQuantity'] as int? ?? 0;
+                        final trfNumber = trf['transferNumber']?.toString() ?? '';
+                        final notes = trf['notes']?.toString() ?? '';
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '$productName ($sentQty Butir)',
+                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textDark),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF3C7),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Text(
+                                      'PENDING',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Surat Jalan: $trfNumber${notes.isNotEmpty ? ' • $notes' : ''}',
+                                style: const TextStyle(fontSize: 11.5, color: _textMuted),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: () async {
+                                    await DatabaseHelper.instance.confirmStockTransfer(
+                                      transferId: id,
+                                      productId: productId,
+                                      receivedQuantity: sentQty,
+                                      receivedBy: 'Kasir ${widget.branchName}',
+                                    );
+                                    await _loadLiveStats();
+                                    setDlg(() {});
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Stok $productName +$sentQty butir masuk ke ${widget.branchName}!'),
+                                          backgroundColor: _primaryDark,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                    if (_pendingTransfers.isEmpty && ctx.mounted) {
+                                      Navigator.pop(ctx);
+                                    }
+                                  },
+                                  icon: const Icon(Icons.check_circle_rounded, size: 17),
+                                  label: Text('Terima $sentQty Butir'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _primaryDark,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Tutup', style: TextStyle(color: _textMuted)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openCashSettlement() {
@@ -449,6 +609,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                     if (i == 4) _showSettingsPanel();
                     // Index 3 = Buku Kas & Biaya → buka Sheet Hitung Kas & Setoran
                     if (i == 3) _openCashSettlement();
+                    // Index 2 = Distribusi Kelapa → buka Pop-up Kiriman Kelapa
+                    if (i == 2) _showPendingTransfersPopup();
                   },
                   borderRadius: BorderRadius.circular(999),
                   child: AnimatedContainer(
@@ -475,14 +637,29 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                           color: isActive ? Colors.white : _textMuted,
                         ),
                         const SizedBox(width: 12),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                            color: isActive ? Colors.white : _textMuted,
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                              color: isActive ? Colors.white : _textMuted,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (i == 2 && _pendingTransfers.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${_pendingTransfers.length}',
+                              style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -975,7 +1152,14 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
         physics: const BouncingScrollPhysics(),
         child: Row(
           children: [
-            _buildTrackerPill('T1', 'Shift ${widget.shiftName} • $_liveTxCount Transaksi', widget.branchName, const Color(0xFFFEF3C7), const Color(0xFFB45309)),
+            InkWell(
+              onTap: () => CashierHistorySheet.show(
+                context,
+                branchName: widget.branchName,
+              ),
+              borderRadius: BorderRadius.circular(999),
+              child: _buildTrackerPill('T1', 'Shift ${widget.shiftName} • $_liveTxCount Transaksi', '${widget.branchName} • Lihat Nota', const Color(0xFFFEF3C7), const Color(0xFFB45309)),
+            ),
             const SizedBox(width: 10),
             _buildTrackerPill('🥥', 'Stok Kelapa: $_liveCoconutStock Butir', 'Lapak Siap Jual', _primaryMint, _primaryDark),
             const SizedBox(width: 10),

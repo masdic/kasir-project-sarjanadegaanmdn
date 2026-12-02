@@ -68,7 +68,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         outletCode: _selectedBranch,
       );
 
-      final products = await db.getProducts(query: null);
+      final products = await db.getProducts(query: null, outletCode: _selectedBranch);
       final transfers = await db.getAllStockTransfers();
 
       if (cloudData != null) {
@@ -158,7 +158,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     selectedColor: _emeraldDark,
                     backgroundColor: Colors.white,
                     side: BorderSide(
-                      color: isSelected ? _emeraldDark : const Color(0xFFCBD5E1),
+                      color:
+                          isSelected ? _emeraldDark : const Color(0xFFCBD5E1),
                     ),
                     onSelected: (val) {
                       if (val && _selectedBranch != opt.$1) {
@@ -178,16 +179,21 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: _isCloudLive ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
+                color: _isCloudLive
+                    ? const Color(0xFFDCFCE7)
+                    : const Color(0xFFE2E8F0),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    _isCloudLive ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                    _isCloudLive
+                        ? Icons.cloud_done_rounded
+                        : Icons.cloud_off_rounded,
                     size: 14,
-                    color: _isCloudLive ? _emeraldDark : const Color(0xFF475569),
+                    color:
+                        _isCloudLive ? _emeraldDark : const Color(0xFF475569),
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -199,7 +205,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: _isCloudLive ? _emeraldDark : const Color(0xFF475569),
+                      color:
+                          _isCloudLive ? _emeraldDark : const Color(0xFF475569),
                     ),
                   ),
                 ],
@@ -214,8 +221,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   void _showSupabaseConfigDialog() async {
     await SupabaseSyncService.instance.loadConfig(force: true);
     if (!mounted) return;
-    final urlCtrl = TextEditingController(text: SupabaseSyncService.instance.url);
-    final keyCtrl = TextEditingController(text: SupabaseSyncService.instance.anonKey);
+    final urlCtrl =
+        TextEditingController(text: SupabaseSyncService.instance.url);
+    final keyCtrl =
+        TextEditingController(text: SupabaseSyncService.instance.anonKey);
     String? statusMsg;
     bool isTesting = false;
 
@@ -223,12 +232,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: const Row(
             children: [
               Icon(Icons.cloud_sync_rounded, color: _emeraldDark),
               SizedBox(width: 8),
-              Text('Koneksi Cloud Supabase', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text('Koneksi Cloud Supabase',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ],
           ),
           content: SingleChildScrollView(
@@ -266,7 +277,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: statusMsg!.startsWith('✅') ? _emeraldDark : Colors.red.shade700,
+                      color: statusMsg!.startsWith('✅')
+                          ? _emeraldDark
+                          : Colors.red.shade700,
                     ),
                   ),
                 ],
@@ -282,7 +295,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                         isTesting = true;
                         statusMsg = 'Menguji koneksi ke Supabase...';
                       });
-                      final ok = await SupabaseSyncService.instance.testConnection(
+                      final ok =
+                          await SupabaseSyncService.instance.testConnection(
                         urlCtrl.text,
                         keyCtrl.text,
                       );
@@ -295,7 +309,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     },
               child: const Text('Tes Koneksi'),
             ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Tutup')),
             ElevatedButton(
               onPressed: isTesting
                   ? null
@@ -308,12 +324,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(res.message), backgroundColor: _emeraldDark),
+                          SnackBar(
+                              content: Text(res.message),
+                              backgroundColor: _emeraldDark),
                         );
                         _loadOwnerData();
                       }
                     },
-              style: ElevatedButton.styleFrom(backgroundColor: _emeraldDark, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _emeraldDark, foregroundColor: Colors.white),
               child: const Text('Simpan & Sync'),
             ),
           ],
@@ -400,7 +419,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         actions: [
           IconButton(
             onPressed: _showSupabaseConfigDialog,
-            icon: Icon(_isCloudLive ? Icons.cloud_done_rounded : Icons.cloud_off_rounded),
+            icon: Icon(_isCloudLive
+                ? Icons.cloud_done_rounded
+                : Icons.cloud_off_rounded),
             tooltip: 'Pengaturan Cloud Supabase',
           ),
           IconButton(
@@ -962,9 +983,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Kelola Harga Jual, Harga Modal & Stok (21 Menu)',
-          style: TextStyle(
+        _buildBranchFilterBar(),
+        Text(
+          'Kelola Harga Jual, Modal & Stok • $_selectedBranchLabel',
+          style: const TextStyle(
               fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
         ),
         const SizedBox(height: 12),
@@ -1008,6 +1030,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final priceCtrl = TextEditingController(text: prod.price.toString());
     final costCtrl = TextEditingController(text: prod.costPrice.toString());
     final stockCtrl = TextEditingController(text: prod.stock.toString());
+    final canEditBranchStock = _selectedBranch != 'all';
 
     showDialog(
       context: context,
@@ -1034,9 +1057,16 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: stockCtrl,
+              enabled: canEditBranchStock,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                  labelText: 'Stok Saat Ini (${prod.unit})',
+                  labelText: canEditBranchStock
+                      ? 'Stok $_selectedBranchLabel (${prod.unit})'
+                      : 'Total Stok Gabungan (${prod.unit})',
+                  helperText: canEditBranchStock
+                      ? null
+                      : 'Pilih Cabang 1 atau Cabang 2 di atas untuk ubah stok cabang.',
+                  helperMaxLines: 2,
                   border: const OutlineInputBorder()),
             ),
           ],
@@ -1049,9 +1079,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               final updated = prod.copyWith(
                 price: int.tryParse(priceCtrl.text.trim()) ?? prod.price,
                 costPrice: int.tryParse(costCtrl.text.trim()) ?? prod.costPrice,
-                stock: int.tryParse(stockCtrl.text.trim()) ?? prod.stock,
+                stock: canEditBranchStock
+                    ? (int.tryParse(stockCtrl.text.trim()) ?? prod.stock)
+                    : prod.stock,
               );
-              await DatabaseHelper.instance.updateProduct(updated);
+              await DatabaseHelper.instance.updateProduct(
+                updated,
+                outletCode: _selectedBranch,
+              );
               if (ctx.mounted) Navigator.pop(ctx);
               _loadOwnerData();
             },

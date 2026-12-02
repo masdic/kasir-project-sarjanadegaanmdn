@@ -149,6 +149,28 @@ class DatabaseHelper {
     // Sinkronkan 21 menu resmi Sarjana Degan dari papan menu
     await _syncOfficialMenu(db);
 
+    // Tabel Stok Per Cabang (SD01 & SD02 terpisah)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS BranchStocks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        outletCode TEXT NOT NULL,
+        productId INTEGER NOT NULL,
+        stock INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(outletCode, productId),
+        FOREIGN KEY (productId) REFERENCES Products (id) ON DELETE CASCADE
+      )
+    ''');
+
+    // Seed stok awal per cabang dari master Products jika belum ada
+    await db.execute('''
+      INSERT OR IGNORE INTO BranchStocks (outletCode, productId, stock)
+      SELECT 'SD01', id, stock FROM Products WHERE isActive = 1
+    ''');
+    await db.execute('''
+      INSERT OR IGNORE INTO BranchStocks (outletCode, productId, stock)
+      SELECT 'SD02', id, stock FROM Products WHERE isActive = 1
+    ''');
+
     return db;
   }
 
@@ -331,44 +353,103 @@ class DatabaseHelper {
   }
 
   // ==========================================
-  // OPERASI PRODUK (MASTER & STOK)
+  // OPERASI PRODUK (MASTER & STOK PER CABANG)
   // ==========================================
-  Future<List<Product>> getProducts({String? category, String? query}) async {
+  Future<void> _adjustBranchStock(
+    DatabaseExecutor exec,
+    String outletCode,
+    int productId,
+    int delta,
+  ) async {
+    await exec.rawInsert('''
+      INSERT OR IGNORE INTO BranchStocks (outletCode, productId, stock)
+      SELECT ?, id, stock FROM Products WHERE id = ?
+    ''', [outletCode, productId]);
+    await exec.rawUpdate('''
+      UPDATE BranchStocks SET stock = stock + ? WHERE outletCode = ? AND productId = ?
+    ''', [delta, outletCode, productId]);
+  }
+
+  Future<void> _setBranchStock(
+    DatabaseExecutor exec,
+    String outletCode,
+    int productId,
+    int stock,
+  ) async {
+    await exec.rawInsert('''
+      INSERT INTO BranchStocks (outletCode, productId, stock)
+      VALUES (?, ?, ?)
+      ON CONFLICT(outletCode, productId) DO UPDATE SET stock = excluded.stock
+    ''', [outletCode, productId, stock]);
+  }
+
+  Future<List<Product>> getProducts({
+    String? category,
+    String? query,
+    String? outletCode,
+  }) async {
     final db = await instance.database;
-    String whereClause = 'isActive = 1';
-    List<dynamic> whereArgs = [];
+    final whereClauses = <String>['p.isActive = 1'];
+    final args = <dynamic>[];
+
+    final filterByOutlet = outletCode != null && outletCode.isNotEmpty && outletCode != 'all';
+    if (filterByOutlet) {
+      args.add(outletCode);
+    }
 
     if (category != null && category.isNotEmpty && category != 'Semua') {
-      whereClause += ' AND category = ?';
-      whereArgs.add(category);
+      whereClauses.add('p.category = ?');
+      args.add(category);
     }
 
     if (query != null && query.trim().isNotEmpty) {
-      whereClause += ' AND (name LIKE ? OR productCode LIKE ?)';
-      whereArgs.add('%$query%');
-      whereArgs.add('%$query%');
+      whereClauses.add('(p.name LIKE ? OR p.productCode LIKE ?)');
+      args.add('%$query%');
+      args.add('%$query%');
     }
 
-    final result = await db.query(
-      'Products',
-      where: whereClause,
-      whereArgs: whereArgs,
-      orderBy: 'category ASC, name ASC',
-    );
+    final whereSql = whereClauses.join(' AND ');
+    final result = filterByOutlet
+        ? await db.rawQuery('''
+            SELECT p.id, p.productCode, p.name, p.category, p.price, p.costPrice,
+                   COALESCE(bs.stock, p.stock) as stock, p.unit, p.isActive, p.imagePath
+            FROM Products p
+            LEFT JOIN BranchStocks bs ON p.id = bs.productId AND bs.outletCode = ?
+            WHERE $whereSql
+            ORDER BY p.category ASC, p.name ASC
+          ''', args)
+        : await db.rawQuery('''
+            SELECT p.id, p.productCode, p.name, p.category, p.price, p.costPrice,
+                   COALESCE((SELECT SUM(bs.stock) FROM BranchStocks bs WHERE bs.productId = p.id), p.stock) as stock,
+                   p.unit, p.isActive, p.imagePath
+            FROM Products p
+            WHERE $whereSql
+            ORDER BY p.category ASC, p.name ASC
+          ''', args);
 
     return result.map((map) => Product.fromMap(map)).toList();
   }
 
   Future<int> insertProduct(Product product) async {
     final db = await instance.database;
-    return await db.insert('Products', product.toMap());
+    final id = await db.insert('Products', product.toMap());
+    await _setBranchStock(db, 'SD01', id, product.stock);
+    await _setBranchStock(db, 'SD02', id, product.stock);
+    return id;
   }
 
-  Future<int> updateProduct(Product product) async {
+  Future<int> updateProduct(Product product, {String? outletCode}) async {
     final db = await instance.database;
+    final map = product.toMap();
+    final filterByOutlet = outletCode != null && outletCode.isNotEmpty && outletCode != 'all';
+    if (filterByOutlet && product.id != null) {
+      // Jangan timpa master stock jika sedang edit stok cabang tertentu
+      map.remove('stock');
+      await _setBranchStock(db, outletCode, product.id!, product.stock);
+    }
     return await db.update(
       'Products',
-      product.toMap(),
+      map,
       where: 'id = ?',
       whereArgs: [product.id],
     );
@@ -385,11 +466,9 @@ class DatabaseHelper {
     );
   }
 
-  Future<void> updateProductStock(int productId, int delta) async {
+  Future<void> updateProductStock(int productId, int delta, {String outletCode = 'SD01'}) async {
     final db = await instance.database;
-    await db.rawUpdate('''
-      UPDATE Products SET stock = stock + ? WHERE id = ?
-    ''', [delta, productId]);
+    await _adjustBranchStock(db, outletCode, productId, delta);
   }
 
   // ==========================================
@@ -433,10 +512,8 @@ class DatabaseHelper {
         itemMap['transactionId'] = txId;
         await txn.insert('TransactionItems', itemMap);
 
-        // Potong stok produk otomatis
-        await txn.rawUpdate('''
-          UPDATE Products SET stock = stock - ? WHERE id = ?
-        ''', [item.quantity, item.productId]);
+        // Potong stok produk otomatis di cabang transaksi
+        await _adjustBranchStock(txn, tx.outletCode, item.productId, -item.quantity);
       }
 
       return txId;
@@ -488,21 +565,18 @@ class DatabaseHelper {
     required int coconutId,
     required int coconutUsed,
     required int targetEsCupId,
+    String outletCode = 'SD01',
     String? notes,
   }) async {
     final db = await instance.database;
     final cupsProduced = coconutUsed * 3; // 1 Butir Kelapa = 3 Cup Es
 
     await db.transaction((txn) async {
-      // 1. Potong stok kelapa butir
-      await txn.rawUpdate('''
-        UPDATE Products SET stock = stock - ? WHERE id = ?
-      ''', [coconutUsed, coconutId]);
+      // 1. Potong stok kelapa butir cabang
+      await _adjustBranchStock(txn, outletCode, coconutId, -coconutUsed);
 
-      // 2. Tambah stok es cup
-      await txn.rawUpdate('''
-        UPDATE Products SET stock = stock + ? WHERE id = ?
-      ''', [cupsProduced, targetEsCupId]);
+      // 2. Tambah stok es cup cabang
+      await _adjustBranchStock(txn, outletCode, targetEsCupId, cupsProduced);
 
       // 3. Catat di ProductionLogs
       await txn.insert('ProductionLogs', {
@@ -649,12 +723,20 @@ class DatabaseHelper {
     final totalRevenue = totalCash + totalQris;
     final totalTransactions = countCash + countQris;
 
-    // 6. Cek Sisa Stok Kelapa & Konversi Es Cup
-    final stockResult = await db.rawQuery('''
-      SELECT SUM(stock) as coconutStock 
-      FROM Products 
-      WHERE unit = 'Butir' AND isActive = 1
-    ''');
+    // 6. Cek Sisa Stok Kelapa per cabang (atau gabungan semua cabang)
+    final stockResult = filterByOutlet
+        ? await db.rawQuery('''
+            SELECT SUM(COALESCE(bs.stock, p.stock)) as coconutStock
+            FROM Products p
+            LEFT JOIN BranchStocks bs ON p.id = bs.productId AND bs.outletCode = ?
+            WHERE p.unit = 'Butir' AND p.isActive = 1
+          ''', [outletCode])
+        : await db.rawQuery('''
+            SELECT SUM(COALESCE(bs.stock, p.stock)) as coconutStock
+            FROM Products p
+            LEFT JOIN BranchStocks bs ON p.id = bs.productId
+            WHERE p.unit = 'Butir' AND p.isActive = 1
+          ''');
     final coconutStock = (stockResult.first['coconutStock'] as num?)?.toInt() ?? 0;
 
     return {
@@ -732,10 +814,8 @@ class DatabaseHelper {
         'notes': notes,
       });
 
-      // 2. Tambah stok produk secara otomatis
-      await txn.rawUpdate('''
-        UPDATE Products SET stock = stock + ? WHERE id = ?
-      ''', [quantity, productId]);
+      // 2. Tambah stok produk cabang secara otomatis
+      await _adjustBranchStock(txn, outletCode, productId, quantity);
     });
   }
 
@@ -806,11 +886,12 @@ class DatabaseHelper {
 
   Future<List<Map<String, dynamic>>> getPendingTransfers(String targetOutlet) async {
     final db = await instance.database;
-    // Cari yang match targetOutlet atau alias (misal 'Cabang 1' vs 'SD01')
+    final code = resolveOutletCode(targetOutlet);
+    final branchLabel = code == 'SD02' ? 'Cabang 2' : 'Cabang 1';
     return await db.query(
       'StockTransfers',
-      where: "(targetOutlet = ? OR targetOutlet LIKE ?) AND status = 'PENDING'",
-      whereArgs: [targetOutlet, '%$targetOutlet%'],
+      where: "(targetOutlet = ? OR targetOutlet LIKE ? OR targetOutlet LIKE ? OR targetOutlet LIKE ?) AND status = 'PENDING'",
+      whereArgs: [targetOutlet, '%$targetOutlet%', '%$code%', '%$branchLabel%'],
       orderBy: 'id DESC',
     );
   }
@@ -848,10 +929,10 @@ class DatabaseHelper {
         whereArgs: [transferId],
       );
 
-      // 3. Tambah stok produk di cabang sesuai jumlah fisik yang benar-benar diterima
-      await txn.rawUpdate('''
-        UPDATE Products SET stock = stock + ? WHERE id = ?
-      ''', [receivedQuantity, productId]);
+      // 3. Tambah stok produk di cabang tujuan sesuai jumlah fisik yang benar-benar diterima
+      final targetOutlet = maps.isNotEmpty ? (maps.first['targetOutlet'] as String? ?? 'SD01') : 'SD01';
+      final targetCode = resolveOutletCode(targetOutlet);
+      await _adjustBranchStock(txn, targetCode, productId, receivedQuantity);
     });
   }
 

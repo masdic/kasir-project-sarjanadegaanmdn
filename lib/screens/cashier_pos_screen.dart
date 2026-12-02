@@ -8,6 +8,7 @@ import '../database/database_helper.dart';
 import '../services/sound_service.dart';
 import '../services/supabase_sync_service.dart';
 import 'cash_settlement_sheet.dart';
+import 'cashier_history_sheet.dart';
 
 /// Layar Utama Kasir POS Sarjana Degan Madiun
 /// Desain Responsif: Split-Screen untuk Tablet / Desktop & Fallback Mobile
@@ -88,7 +89,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
     setState(() => _isLoading = true);
     _checkPendingTransfers();
     try {
-      final products = await DatabaseHelper.instance.getProducts();
+      final products = await DatabaseHelper.instance.getProducts(outletCode: _outletCode);
       if (products.isNotEmpty) {
         if (mounted) {
           setState(() {
@@ -270,7 +271,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
     final second = dt.second.toString().padLeft(2, '0');
-    return '$dayName, $day $monthName â€¢ $hour:$minute:$second WIB';
+    return '$dayName, $day $monthName • $hour:$minute:$second WIB';
   }
 
   void _handleLogout() {
@@ -396,7 +397,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                         const Icon(Icons.person_outline, size: 14, color: Color(0xFF15803D)),
                         const SizedBox(width: 6),
                         Text(
-                          '${widget.branchName} â€¢ Shift ${widget.shiftName}',
+                          '${widget.branchName} • Shift ${widget.shiftName}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -432,6 +433,25 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
+                  // Tombol Riwayat Transaksi Hari Ini (Cabang Aktif)
+                  IconButton(
+                    tooltip: 'Riwayat Transaksi Hari Ini',
+                    onPressed: () {
+                      CashierHistorySheet.show(
+                        context,
+                        branchName: widget.branchName,
+                      );
+                    },
+                    icon: const Icon(Icons.receipt_long_rounded, size: 20, color: Color(0xFF0284C7)),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFFE0F2FE),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Color(0xFFBAE6FD)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   // Tombol Hitung Kas & Setoran Tutup Shift
                   IconButton(
                     tooltip: 'Hitung Kas & Setoran Tutup Shift',
@@ -609,7 +629,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                       const SizedBox(width: 6),
                       Text(
                         _pendingTransfers.isNotEmpty
-                            ? 'ðŸ“¦ Kiriman Masuk (${_pendingTransfers.length})'
+                            ? '📦 Kiriman Masuk (${_pendingTransfers.length})'
                             : 'Verifikasi Kiriman Owner',
                         style: TextStyle(
                           fontSize: 11.5,
@@ -1183,7 +1203,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                       const SizedBox(width: 8),
                       Text(
                         _totalPrice > 0
-                            ? 'BAYAR  â€¢  ${_formatRupiah(_totalPrice)}'
+                            ? 'BAYAR  •  ${_formatRupiah(_totalPrice)}'
                             : 'PILIH MENU DULU',
                         style: const TextStyle(
                           fontSize: 14,
@@ -1327,7 +1347,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                     backgroundColor: const Color(0xFFD97706),
                     behavior: SnackBarBehavior.floating,
                     content: Text(
-                      'âš ï¸ Stok menipis: ${lowCoconut.first.name} sisa ${lowCoconut.first.stock} butir!',
+                      '⚠️ Stok menipis: ${lowCoconut.first.name} sisa ${lowCoconut.first.stock} butir!',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -1392,7 +1412,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${tx.cashierName} â€¢ ${_formatDateTimeShort(tx.transactionDate)}',
+                    '${tx.cashierName} • ${_formatDateTimeShort(tx.transactionDate)}',
                     style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                     textAlign: TextAlign.center,
                   ),
@@ -1470,7 +1490,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
                     child: const Text(
-                      'Stok produk di database otomatis berkurang.\nTerima kasih atas kunjungan Anda! ðŸ¥¥âœ¨',
+                      'Stok produk di database otomatis berkurang.\nTerima kasih atas kunjungan Anda! 🥥✨',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                     ),
@@ -1600,7 +1620,7 @@ class _PaymentModalSheetState extends State<_PaymentModalSheet> {
             ? 0
             : (_nominalBayar >= widget.totalPrice ? _nominalBayar - widget.totalPrice : 0),
         paymentMethod: _paymentMethod,
-        cashierName: '${widget.branchName} â€¢ Shift ${widget.shiftName}',
+        cashierName: '${widget.branchName} • Shift ${widget.shiftName}',
         outletCode: widget.outletCode,
         notes: 'Outlet: ${widget.outletCode}',
         items: items,
@@ -1679,7 +1699,7 @@ class _PaymentModalSheetState extends State<_PaymentModalSheet> {
                         ),
                       ),
                       Text(
-                        '${widget.outletCode} â€¢ ${widget.totalItems} Item Pesanan',
+                        '${widget.outletCode} • ${widget.totalItems} Item Pesanan',
                         style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                       ),
                     ],
@@ -2352,7 +2372,7 @@ class _CashierVerifyTransferSheetState extends State<_CashierVerifyTransferSheet
                             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
                           ),
                           Text(
-                            '${widget.branchName} â€¢ Penerimaan Fisik',
+                            '${widget.branchName} • Penerimaan Fisik',
                             style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                           ),
                         ],
