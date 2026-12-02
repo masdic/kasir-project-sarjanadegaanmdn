@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../database/database_helper.dart';
 import '../models/expense.dart';
+import '../services/supabase_sync_service.dart';
 
 /// Modal / Bottom Sheet Hitung Kas & Setoran Tutup Shift
 /// Rumus Resmi: Modal Awal + Omzet Tunai - Pengeluaran Lapak = Uang Fisik Disetor ke Mas Dicky
@@ -291,6 +293,7 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                   notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
                 );
                 await DatabaseHelper.instance.insertExpense(newExpense);
+                unawaited(SupabaseSyncService.instance.syncNow(currentOutletCode: _outletCode));
                 _loadData();
               },
               style: ElevatedButton.styleFrom(

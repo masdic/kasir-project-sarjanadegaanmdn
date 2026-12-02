@@ -138,6 +138,14 @@ class DatabaseHelper {
       WHERE outletCode IS NULL OR outletCode = ''
     ''');
 
+    // Kolom status sinkronisasi cloud Supabase (0 = antre lokal, 1 = sudah terkirim)
+    try {
+      await db.execute('ALTER TABLE Transactions ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE Expenses ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0');
+    } catch (_) {}
+
     // Sinkronkan 21 menu resmi Sarjana Degan dari papan menu
     await _syncOfficialMenu(db);
 
@@ -185,6 +193,7 @@ class DatabaseHelper {
         paymentMethod TEXT NOT NULL,
         cashierName TEXT DEFAULT 'Staf Kasir',
         outletCode TEXT NOT NULL DEFAULT 'SD01',
+        isSynced INTEGER NOT NULL DEFAULT 0,
         notes TEXT
       )
     ''');
@@ -223,6 +232,7 @@ class DatabaseHelper {
         category TEXT NOT NULL,
         amount INTEGER NOT NULL,
         outletCode TEXT NOT NULL DEFAULT 'SD01',
+        isSynced INTEGER NOT NULL DEFAULT 0,
         notes TEXT
       )
     ''');
@@ -602,11 +612,11 @@ class DatabaseHelper {
     final outletSql = filterByOutlet ? ' AND outletCode = ?' : '';
     final args = <dynamic>['$ymd%', if (filterByOutlet) outletCode];
 
-    // 1. Penjualan Tunai
+    // 1. Penjualan Tunai (case-insensitive agar 'TUNAI' maupun 'Tunai' sama-sama terhitung)
     final cashResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalCash, COUNT(id) as countCash 
       FROM Transactions 
-      WHERE transactionDate LIKE ? AND paymentMethod = 'Tunai'$outletSql
+      WHERE transactionDate LIKE ? AND UPPER(paymentMethod) = 'TUNAI'$outletSql
     ''', args);
 
     final totalCash = (cashResult.first['totalCash'] as num?)?.toInt() ?? 0;
@@ -843,5 +853,58 @@ class DatabaseHelper {
         UPDATE Products SET stock = stock + ? WHERE id = ?
       ''', [receivedQuantity, productId]);
     });
+  }
+
+  // ==========================================
+  // OPERASI ANTREAN SINKRONISASI CLOUD (HYBRID SQLITE -> SUPABASE)
+  // ==========================================
+  Future<int> getPendingSyncCount() async {
+    final db = await instance.database;
+    final txRows = await db.rawQuery('SELECT COUNT(id) as cnt FROM Transactions WHERE isSynced = 0');
+    final expRows = await db.rawQuery('SELECT COUNT(id) as cnt FROM Expenses WHERE isSynced = 0');
+    final txCnt = (txRows.first['cnt'] as num?)?.toInt() ?? 0;
+    final expCnt = (expRows.first['cnt'] as num?)?.toInt() ?? 0;
+    return txCnt + expCnt;
+  }
+
+  Future<List<Map<String, dynamic>>> getUnsyncedTransactions() async {
+    final db = await instance.database;
+    final txRows = await db.query(
+      'Transactions',
+      where: 'isSynced = 0',
+      orderBy: 'id ASC',
+    );
+
+    final result = <Map<String, dynamic>>[];
+    for (final tx in txRows) {
+      final txId = tx['id'] as int;
+      final itemRows = await db.rawQuery('''
+        SELECT ti.*, COALESCE(p.productCode, '') as productCode, COALESCE(p.costPrice, 0) as costPrice
+        FROM TransactionItems ti
+        LEFT JOIN Products p ON ti.productId = p.id
+        WHERE ti.transactionId = ?
+      ''', [txId]);
+
+      result.add({
+        ...tx,
+        'items': itemRows,
+      });
+    }
+    return result;
+  }
+
+  Future<void> markTransactionSynced(int txId) async {
+    final db = await instance.database;
+    await db.update('Transactions', {'isSynced': 1}, where: 'id = ?', whereArgs: [txId]);
+  }
+
+  Future<List<Map<String, dynamic>>> getUnsyncedExpenses() async {
+    final db = await instance.database;
+    return await db.query('Expenses', where: 'isSynced = 0', orderBy: 'id ASC');
+  }
+
+  Future<void> markExpenseSynced(int expId) async {
+    final db = await instance.database;
+    await db.update('Expenses', {'isSynced': 1}, where: 'id = ?', whereArgs: [expId]);
   }
 }

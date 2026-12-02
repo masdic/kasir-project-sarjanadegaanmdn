@@ -6,6 +6,7 @@ import '../models/transaction_model.dart';
 import '../models/transaction_item.dart';
 import '../database/database_helper.dart';
 import '../services/sound_service.dart';
+import '../services/supabase_sync_service.dart';
 import 'cash_settlement_sheet.dart';
 
 /// Layar Utama Kasir POS Sarjana Degan Madiun
@@ -1607,6 +1608,9 @@ class _PaymentModalSheetState extends State<_PaymentModalSheet> {
 
       // Simpan transaksi & potong stok otomatis di SQLite
       await DatabaseHelper.instance.createTransaction(tx);
+
+      // Kirim ke Supabase Cloud di background jika internet tersedia (non-blocking)
+      unawaited(SupabaseSyncService.instance.syncNow(currentOutletCode: widget.outletCode));
 
       if (!mounted) return;
       Navigator.pop(context);

@@ -6,6 +6,7 @@ import 'cash_settlement_sheet.dart';
 import '../database/database_helper.dart';
 import '../models/product.dart';
 import '../services/sound_service.dart';
+import '../services/supabase_sync_service.dart';
 
 /// Layar Dashboard Menu Utama - Sarjana Degan POS Madiun
 /// Desain UI/UX: Terinspirasi dari Chili POS Modern Clean (Off-White, Emerald Green, Card UI)
@@ -93,6 +94,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
   Future<void> _loadLiveStats() async {
     await SoundService.instance.loadSettings(force: true);
     final outletCode = DatabaseHelper.resolveOutletCode(widget.branchName);
+    // Coba sinkronkan antrean lokal ke Supabase di background jika ada sinyal
+    unawaited(SupabaseSyncService.instance.syncNow(currentOutletCode: outletCode));
     final data = await DatabaseHelper.instance.getShiftCashSettlement(outletCode: outletCode);
     final prods = await DatabaseHelper.instance.getProducts();
     if (mounted) {

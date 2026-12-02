@@ -3,6 +3,7 @@ import '../database/database_helper.dart';
 import '../models/product.dart';
 import '../models/transaction_model.dart';
 import '../models/expense.dart';
+import '../services/supabase_sync_service.dart';
 
 /// Ruang Khusus Owner (Mas Dicky) - PIN 8888
 /// Terpisah 100% dari Layar Kasir:
@@ -26,6 +27,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   int _selectedTab = 0;
   String _selectedBranch = 'all'; // 'all', 'SD01', 'SD02'
   bool _isLoading = true;
+  bool _isCloudLive = false;
+  int _pendingSyncCount = 0;
 
   Map<String, dynamic> _summary = {};
   Map<String, dynamic> _branch1Summary = {};
@@ -52,13 +55,47 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     setState(() => _isLoading = true);
     try {
       final db = DatabaseHelper.instance;
+      final sync = SupabaseSyncService.instance;
+      await sync.loadConfig();
+      if (sync.isConfigured) {
+        await sync.syncNow();
+      }
+      final pending = await db.getPendingSyncCount();
       final now = DateTime.now();
-      final summary = await db.getOwnerProfitSummary(date: now, outletCode: _selectedBranch);
-      final b1 = await db.getOwnerProfitSummary(date: now, outletCode: 'SD01');
-      final b2 = await db.getOwnerProfitSummary(date: now, outletCode: 'SD02');
+
+      final cloudData = await sync.fetchCloudOwnerDashboardData(
+        date: now,
+        outletCode: _selectedBranch,
+      );
+
       final products = await db.getProducts(query: null);
       final transfers = await db.getAllStockTransfers();
-      final txs = await db.getTransactions(date: now, outletCode: _selectedBranch);
+
+      if (cloudData != null) {
+        if (mounted) {
+          setState(() {
+            _summary = cloudData['summary'] as Map<String, dynamic>;
+            _branch1Summary = cloudData['branch1'] as Map<String, dynamic>;
+            _branch2Summary = cloudData['branch2'] as Map<String, dynamic>;
+            _transactions = cloudData['transactions'] as List<TransactionModel>;
+            _expenses = cloudData['expenses'] as List<Expense>;
+            _products = products;
+            _transfers = transfers;
+            _isCloudLive = true;
+            _pendingSyncCount = pending;
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
+      // Fallback ke SQLite Lokal jika offline atau Supabase belum diisi
+      final summary = await db.getOwnerProfitSummary(
+          date: now, outletCode: _selectedBranch);
+      final b1 = await db.getOwnerProfitSummary(date: now, outletCode: 'SD01');
+      final b2 = await db.getOwnerProfitSummary(date: now, outletCode: 'SD02');
+      final txs =
+          await db.getTransactions(date: now, outletCode: _selectedBranch);
       final exps = await db.getExpenses(date: now, outletCode: _selectedBranch);
       if (mounted) {
         setState(() {
@@ -69,6 +106,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           _transfers = transfers;
           _transactions = txs;
           _expenses = exps;
+          _isCloudLive = false;
+          _pendingSyncCount = pending;
           _isLoading = false;
         });
       }
@@ -96,37 +135,188 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: options.map((opt) {
-            final isSelected = _selectedBranch == opt.$1;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(
-                  opt.$2,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected ? Colors.white : _navyDark,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: options.map((opt) {
+                final isSelected = _selectedBranch == opt.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(
+                      opt.$2,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected ? Colors.white : _navyDark,
+                      ),
+                    ),
+                    selected: isSelected,
+                    selectedColor: _emeraldDark,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: isSelected ? _emeraldDark : const Color(0xFFCBD5E1),
+                    ),
+                    onSelected: (val) {
+                      if (val && _selectedBranch != opt.$1) {
+                        setState(() => _selectedBranch = opt.$1);
+                        _loadOwnerData();
+                      }
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: _showSupabaseConfigDialog,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: _isCloudLive ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _isCloudLive ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                    size: 14,
+                    color: _isCloudLive ? _emeraldDark : const Color(0xFF475569),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _isCloudLive
+                        ? 'Live Cloud Supabase (Cabang 1 & 2)'
+                        : (SupabaseSyncService.instance.isConfigured
+                            ? 'Mode Offline Lokal ($_pendingSyncCount antre sync)'
+                            : 'Mode Offline Lokal • Ketuk untuk sambung Supabase'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _isCloudLive ? _emeraldDark : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSupabaseConfigDialog() async {
+    await SupabaseSyncService.instance.loadConfig(force: true);
+    if (!mounted) return;
+    final urlCtrl = TextEditingController(text: SupabaseSyncService.instance.url);
+    final keyCtrl = TextEditingController(text: SupabaseSyncService.instance.anonKey);
+    String? statusMsg;
+    bool isTesting = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Row(
+            children: [
+              Icon(Icons.cloud_sync_rounded, color: _emeraldDark),
+              SizedBox(width: 8),
+              Text('Koneksi Cloud Supabase', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Kasir tetap simpan ke SQLite lokal dulu. Jika URL & Anon Key diisi, data otomatis disetor ke Supabase saat ada internet.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: urlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Supabase Project URL',
+                    hintText: 'https://xxxxx.supabase.co',
+                    border: OutlineInputBorder(),
                   ),
                 ),
-                selected: isSelected,
-                selectedColor: _emeraldDark,
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                  color: isSelected ? _emeraldDark : const Color(0xFFCBD5E1),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: keyCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Supabase Anon Key',
+                    hintText: 'eyJhbGciOiJIUzI1NiIs...',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-                onSelected: (val) {
-                  if (val && _selectedBranch != opt.$1) {
-                    setState(() => _selectedBranch = opt.$1);
-                    _loadOwnerData();
-                  }
-                },
-              ),
-            );
-          }).toList(),
+                if (statusMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    statusMsg!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: statusMsg!.startsWith('✅') ? _emeraldDark : Colors.red.shade700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: isTesting
+                  ? null
+                  : () async {
+                      setDlg(() {
+                        isTesting = true;
+                        statusMsg = 'Menguji koneksi ke Supabase...';
+                      });
+                      final ok = await SupabaseSyncService.instance.testConnection(
+                        urlCtrl.text,
+                        keyCtrl.text,
+                      );
+                      setDlg(() {
+                        isTesting = false;
+                        statusMsg = ok
+                            ? '✅ Koneksi berhasil! Tabel Supabase siap.'
+                            : '❌ Gagal terhubung. Cek URL, Anon Key, atau internet.';
+                      });
+                    },
+              child: const Text('Tes Koneksi'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+            ElevatedButton(
+              onPressed: isTesting
+                  ? null
+                  : () async {
+                      await SupabaseSyncService.instance.saveConfig(
+                        url: urlCtrl.text,
+                        anonKey: keyCtrl.text,
+                      );
+                      final res = await SupabaseSyncService.instance.syncNow();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(res.message), backgroundColor: _emeraldDark),
+                        );
+                        _loadOwnerData();
+                      }
+                    },
+              style: ElevatedButton.styleFrom(backgroundColor: _emeraldDark, foregroundColor: Colors.white),
+              child: const Text('Simpan & Sync'),
+            ),
+          ],
         ),
       ),
     );
@@ -149,16 +339,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Keluar dari Ruang Owner?', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Keluar dari Ruang Owner?',
+            style: TextStyle(fontWeight: FontWeight.w800)),
         content: const Text('Anda akan kembali ke layar pemilihan PIN.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
               Navigator.pop(context);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade600,
+                foregroundColor: Colors.white),
             child: const Text('Keluar'),
           ),
         ],
@@ -205,6 +399,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ),
         actions: [
           IconButton(
+            onPressed: _showSupabaseConfigDialog,
+            icon: Icon(_isCloudLive ? Icons.cloud_done_rounded : Icons.cloud_off_rounded),
+            tooltip: 'Pengaturan Cloud Supabase',
+          ),
+          IconButton(
             onPressed: _loadOwnerData,
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Muat Ulang Data',
@@ -213,8 +412,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             padding: const EdgeInsets.only(right: 12),
             child: TextButton.icon(
               onPressed: _confirmLogout,
-              icon: const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFFCA5A5)),
-              label: const Text('Keluar', style: TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700)),
+              icon: const Icon(Icons.logout_rounded,
+                  size: 18, color: Color(0xFFFCA5A5)),
+              label: const Text('Keluar',
+                  style: TextStyle(
+                      color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -231,18 +433,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 children: [
                   _buildNavTab(0, Icons.analytics_outlined, 'Ringkasan & Laba'),
                   const SizedBox(width: 8),
-                  _buildNavTab(1, Icons.local_shipping_outlined, 'Kirim Kelapa'),
+                  _buildNavTab(
+                      1, Icons.local_shipping_outlined, 'Kirim Kelapa'),
                   const SizedBox(width: 8),
-                  _buildNavTab(2, Icons.restaurant_menu_rounded, 'Kelola 21 Menu & Harga'),
+                  _buildNavTab(2, Icons.restaurant_menu_rounded,
+                      'Kelola 21 Menu & Harga'),
                   const SizedBox(width: 8),
-                  _buildNavTab(3, Icons.receipt_long_outlined, 'Audit Nota & Biaya'),
+                  _buildNavTab(
+                      3, Icons.receipt_long_outlined, 'Audit Nota & Biaya'),
                 ],
               ),
             ),
           ),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: _emeraldDark))
+                ? const Center(
+                    child: CircularProgressIndicator(color: _emeraldDark))
                 : RefreshIndicator(
                     onRefresh: _loadOwnerData,
                     child: SingleChildScrollView(
@@ -274,7 +480,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             const SizedBox(width: 8),
             Text(
               label,
-              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -333,17 +542,25 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             children: [
               Text(
                 'ESTIMASI LABA BERSIH HARI INI • $_selectedBranchLabel',
-                style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                style: const TextStyle(
+                    color: Color(0xFF6EE7B7),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8),
               ),
               const SizedBox(height: 6),
               Text(
                 _rp(netProfit),
-                style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 8),
               Text(
                 'Omzet ${_rp(totalRev)}  −  Modal HPP ${_rp(totalCogs)}  −  Biaya Lapak ${_rp(totalExp)}',
-                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.5),
+                style:
+                    const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.5),
               ),
             ],
           ),
@@ -359,12 +576,30 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           mainAxisSpacing: 12,
           childAspectRatio: isWide ? 2.1 : 1.55,
           children: [
-            _metricCard('Total Omzet ($txCount Nota)', _rp(totalRev), 'Tunai + QRIS', Icons.payments_outlined, _emeraldDark),
-            _metricCard('Laba Kotor (Margin)', _rp(grossProfit), 'Omzet − Harga Modal', Icons.trending_up_rounded, const Color(0xFF2563EB)),
-            _metricCard('Wajib Setor Kasir', _rp(depositCash), 'Modal + Tunai − Biaya', Icons.account_balance_wallet_outlined, _amber),
-            _metricCard('Omzet Tunai', _rp(cashRev), 'Masuk Laci Kasir', Icons.money_rounded, _emeraldDark),
-            _metricCard('Omzet QRIS', _rp(qrisRev), 'Langsung Rekening', Icons.qr_code_2_rounded, const Color(0xFF7C3AED)),
-            _metricCard('Sisa Stok Kelapa', '$coconutStock Butir', 'Siap Jual & Racik', Icons.eco_outlined, const Color(0xFF0D9488)),
+            _metricCard('Total Omzet ($txCount Nota)', _rp(totalRev),
+                'Tunai + QRIS', Icons.payments_outlined, _emeraldDark),
+            _metricCard(
+                'Laba Kotor (Margin)',
+                _rp(grossProfit),
+                'Omzet − Harga Modal',
+                Icons.trending_up_rounded,
+                const Color(0xFF2563EB)),
+            _metricCard(
+                'Wajib Setor Kasir',
+                _rp(depositCash),
+                'Modal + Tunai − Biaya',
+                Icons.account_balance_wallet_outlined,
+                _amber),
+            _metricCard('Omzet Tunai', _rp(cashRev), 'Masuk Laci Kasir',
+                Icons.money_rounded, _emeraldDark),
+            _metricCard('Omzet QRIS', _rp(qrisRev), 'Langsung Rekening',
+                Icons.qr_code_2_rounded, const Color(0xFF7C3AED)),
+            _metricCard(
+                'Sisa Stok Kelapa',
+                '$coconutStock Butir',
+                'Siap Jual & Racik',
+                Icons.eco_outlined,
+                const Color(0xFF0D9488)),
           ],
         ),
         const SizedBox(height: 20),
@@ -394,7 +629,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       children: [
         const Text(
           'Perbandingan Performa Cabang Hari Ini',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark),
+          style: TextStyle(
+              fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark),
         ),
         const SizedBox(height: 10),
         if (isWide)
@@ -451,20 +687,29 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 ),
                 child: Text(
                   code,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: accentColor),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: accentColor),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _navyDark),
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: _navyDark),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(
                 '$txCount Nota',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF64748B)),
               ),
             ],
           ),
@@ -474,19 +719,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           _compareRow('Biaya Lapak', '-${_rp(exp)}', _amber),
           _compareRow('Laba Bersih', _rp(net), accentColor, bold: true),
           const Divider(height: 14, color: Color(0xFFF1F5F9)),
-          _compareRow('Wajib Setor Kasir', _rp(deposit), const Color(0xFF475569)),
+          _compareRow(
+              'Wajib Setor Kasir', _rp(deposit), const Color(0xFF475569)),
         ],
       ),
     );
   }
 
-  Widget _compareRow(String label, String value, Color valueColor, {bool bold = false}) {
+  Widget _compareRow(String label, String value, Color valueColor,
+      {bool bold = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          Text(label,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           Text(
             value,
             style: TextStyle(
@@ -500,7 +748,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     );
   }
 
-  Widget _metricCard(String title, String value, String sub, IconData icon, Color color) {
+  Widget _metricCard(
+      String title, String value, String sub, IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -517,12 +766,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               Icon(icon, size: 17, color: color),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(title, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)), overflow: TextOverflow.ellipsis),
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF475569)),
+                    overflow: TextOverflow.ellipsis),
               ),
             ],
           ),
-          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color)),
-          Text(sub, style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w900, color: color)),
+          Text(sub,
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
         ],
       ),
     );
@@ -542,17 +799,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           children: [
             const Text(
               'Distribusi Stok Kelapa ke Cabang',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
             ),
             ElevatedButton.icon(
-              onPressed: coconutProducts.isEmpty ? null : () => _showSendStockDialog(coconutProducts),
+              onPressed: coconutProducts.isEmpty
+                  ? null
+                  : () => _showSendStockDialog(coconutProducts),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _emeraldDark,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Kirim Kelapa Baru', style: TextStyle(fontWeight: FontWeight.w700)),
+              label: const Text('Kirim Kelapa Baru',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -561,8 +823,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-            child: const Center(child: Text('Belum ada riwayat kiriman kelapa ke cabang.', style: TextStyle(color: Color(0xFF64748B)))),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(16)),
+            child: const Center(
+                child: Text('Belum ada riwayat kiriman kelapa ke cabang.',
+                    style: TextStyle(color: Color(0xFF64748B)))),
           )
         else
           ..._transfers.map((t) {
@@ -570,17 +835,26 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             final isPending = status == 'PENDING';
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: isPending ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+                  backgroundColor: isPending
+                      ? const Color(0xFFFEF3C7)
+                      : const Color(0xFFDCFCE7),
                   child: Icon(
-                    isPending ? Icons.hourglass_top_rounded : Icons.check_circle_rounded,
+                    isPending
+                        ? Icons.hourglass_top_rounded
+                        : Icons.check_circle_rounded,
                     color: isPending ? _amber : _emeraldDark,
                   ),
                 ),
-                title: Text('${t['productName']} (${t['sentQuantity']} Butir)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                subtitle: Text('${t['targetOutlet']} • ${t['transferNumber']} • Status: $status', style: const TextStyle(fontSize: 11.5)),
+                title: Text('${t['productName']} (${t['sentQuantity']} Butir)',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                    '${t['targetOutlet']} • ${t['transferNumber']} • Status: $status',
+                    style: const TextStyle(fontSize: 11.5)),
               ),
             );
           }),
@@ -598,17 +872,23 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Kirim Stok Kelapa ke Cabang', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          title: const Text('Kirim Stok Kelapa ke Cabang',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
                   value: selectedOutlet,
-                  decoration: const InputDecoration(labelText: 'Cabang Tujuan', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                      labelText: 'Cabang Tujuan', border: OutlineInputBorder()),
                   items: const [
-                    DropdownMenuItem(value: 'Cabang 1 - Alun-Alun', child: Text('Cabang 1 - Alun-Alun')),
-                    DropdownMenuItem(value: 'Cabang 2 - Pasar Besar', child: Text('Cabang 2 - Pasar Besar')),
+                    DropdownMenuItem(
+                        value: 'Cabang 1 - Alun-Alun',
+                        child: Text('Cabang 1 - Alun-Alun')),
+                    DropdownMenuItem(
+                        value: 'Cabang 2 - Pasar Besar',
+                        child: Text('Cabang 2 - Pasar Besar')),
                   ],
                   onChanged: (v) {
                     if (v != null) setDlg(() => selectedOutlet = v);
@@ -617,8 +897,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<Product>(
                   value: selectedProd,
-                  decoration: const InputDecoration(labelText: 'Jenis Kelapa', border: OutlineInputBorder()),
-                  items: coconutProducts.map((p) => DropdownMenuItem(value: p, child: Text(p.name))).toList(),
+                  decoration: const InputDecoration(
+                      labelText: 'Jenis Kelapa', border: OutlineInputBorder()),
+                  items: coconutProducts
+                      .map((p) =>
+                          DropdownMenuItem(value: p, child: Text(p.name)))
+                      .toList(),
                   onChanged: (v) {
                     if (v != null) setDlg(() => selectedProd = v);
                   },
@@ -627,18 +911,24 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 TextField(
                   controller: qtyCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Jumlah Kirim (Butir)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                      labelText: 'Jumlah Kirim (Butir)',
+                      border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Catatan (Opsional)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                      labelText: 'Catatan (Opsional)',
+                      border: OutlineInputBorder()),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal')),
             ElevatedButton(
               onPressed: () async {
                 final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
@@ -648,12 +938,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   productId: selectedProd.id!,
                   productName: selectedProd.name,
                   sentQuantity: qty,
-                  notes: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
+                  notes: noteCtrl.text.trim().isEmpty
+                      ? null
+                      : noteCtrl.text.trim(),
                 );
                 if (ctx.mounted) Navigator.pop(ctx);
                 _loadOwnerData();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _emeraldDark, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _emeraldDark, foregroundColor: Colors.white),
               child: const Text('Kirim Surat Jalan'),
             ),
           ],
@@ -671,22 +964,30 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       children: [
         const Text(
           'Kelola Harga Jual, Harga Modal & Stok (21 Menu)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+          style: TextStyle(
+              fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
         ),
         const SizedBox(height: 12),
         ..._products.map((p) {
           final margin = p.price - p.costPrice;
           return Card(
             margin: const EdgeInsets.only(bottom: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             child: ListTile(
               leading: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: p.imagePath != null
-                    ? Image.asset(p.imagePath!, width: 46, height: 46, fit: BoxFit.cover, cacheWidth: 100)
+                    ? Image.asset(p.imagePath!,
+                        width: 46,
+                        height: 46,
+                        fit: BoxFit.cover,
+                        cacheWidth: 100)
                     : const Icon(Icons.local_drink_rounded, size: 36),
               ),
-              title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              title: Text(p.name,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 13.5)),
               subtitle: Text(
                 'Jual: ${_rp(p.price)} • Modal: ${_rp(p.costPrice)} • Untung: ${_rp(margin)} • Stok: ${p.stock} ${p.unit}',
                 style: const TextStyle(fontSize: 11.5),
@@ -711,31 +1012,38 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Edit ${prod.name}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: Text('Edit ${prod.name}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: priceCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Harga Jual (Rp)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Harga Jual (Rp)', border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: costCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Harga Modal / HPP (Rp)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Harga Modal / HPP (Rp)',
+                  border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: stockCtrl,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: 'Stok Saat Ini (${prod.unit})', border: const OutlineInputBorder()),
+              decoration: InputDecoration(
+                  labelText: 'Stok Saat Ini (${prod.unit})',
+                  border: const OutlineInputBorder()),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           ElevatedButton(
             onPressed: () async {
               final updated = prod.copyWith(
@@ -747,7 +1055,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               if (ctx.mounted) Navigator.pop(ctx);
               _loadOwnerData();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: _emeraldDark, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: _emeraldDark, foregroundColor: Colors.white),
             child: const Text('Simpan Perubahan'),
           ),
         ],
@@ -763,31 +1072,52 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildBranchFilterBar(),
-        Text('Riwayat Transaksi Hari Ini (${_transactions.length} Nota)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
+        Text('Riwayat Transaksi Hari Ini (${_transactions.length} Nota)',
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
         const SizedBox(height: 10),
         if (_transactions.isEmpty)
-          const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Belum ada transaksi hari ini.')))
+          const Card(
+              child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('Belum ada transaksi hari ini.')))
         else
           ..._transactions.map((tx) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  leading: Icon(tx.paymentMethod == 'QRIS' ? Icons.qr_code_2 : Icons.payments_outlined, color: _emeraldDark),
-                  title: Text('${tx.invoiceNumber} • ${_rp(tx.totalAmount)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  subtitle: Text('[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}', style: const TextStyle(fontSize: 11.5)),
+                  leading: Icon(
+                      tx.paymentMethod == 'QRIS'
+                          ? Icons.qr_code_2
+                          : Icons.payments_outlined,
+                      color: _emeraldDark),
+                  title: Text('${tx.invoiceNumber} • ${_rp(tx.totalAmount)}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13)),
+                  subtitle: Text(
+                      '[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}',
+                      style: const TextStyle(fontSize: 11.5)),
                 ),
               )),
         const SizedBox(height: 20),
-        Text('Pengeluaran Kas Kecil Hari Ini (${_expenses.length} Catatan)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
+        Text('Pengeluaran Kas Kecil Hari Ini (${_expenses.length} Catatan)',
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
         const SizedBox(height: 10),
         if (_expenses.isEmpty)
-          const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Belum ada pengeluaran kas kecil hari ini.')))
+          const Card(
+              child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('Belum ada pengeluaran kas kecil hari ini.')))
         else
           ..._expenses.map((ex) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: const Icon(Icons.receipt_outlined, color: _amber),
-                  title: Text('${ex.category} • -${_rp(ex.amount)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  subtitle: Text('[${ex.outletCode}] • ${ex.notes ?? '-'}', style: const TextStyle(fontSize: 11.5)),
+                  title: Text('${ex.category} • -${_rp(ex.amount)}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13)),
+                  subtitle: Text('[${ex.outletCode}] • ${ex.notes ?? '-'}',
+                      style: const TextStyle(fontSize: 11.5)),
                 ),
               )),
       ],
