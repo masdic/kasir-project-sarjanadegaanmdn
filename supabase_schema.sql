@@ -14,9 +14,19 @@ CREATE TABLE IF NOT EXISTS public.transactions (
   payment_method TEXT NOT NULL,
   cashier_name TEXT NOT NULL DEFAULT 'Staf Kasir',
   outlet_code TEXT NOT NULL DEFAULT 'SD01',
+  is_voided BOOLEAN NOT NULL DEFAULT FALSE,
+  voided_at TIMESTAMPTZ,
+  void_reason TEXT,
+  voided_by TEXT,
   notes TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS is_voided BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS void_reason TEXT,
+  ADD COLUMN IF NOT EXISTS voided_by TEXT;
 
 -- 2. Tabel Rincian Item Nota (untuk hitung HPP / Laba Kotor di HP Owner)
 CREATE TABLE IF NOT EXISTS public.transaction_items (

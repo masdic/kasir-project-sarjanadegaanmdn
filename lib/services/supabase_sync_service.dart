@@ -127,6 +127,10 @@ class SupabaseSyncService {
           'cashier_name': tx['cashierName'],
           'outlet_code': tx['outletCode'] ?? 'SD01',
           'notes': tx['notes'],
+          'is_voided': (tx['isVoided'] as num?)?.toInt() == 1,
+          'voided_at': tx['voidedAt'],
+          'void_reason': tx['voidReason'],
+          'voided_by': tx['voidedBy'],
         };
 
         final txRes = await _request(
@@ -339,7 +343,10 @@ class SupabaseSyncService {
 
       Map<String, dynamic> buildSummary(String? filterCode) {
         final filterActive = filterCode != null && filterCode.isNotEmpty && filterCode != 'all';
-        final txs = filterActive ? rawTxs.where((t) => t['outlet_code'] == filterCode).toList() : rawTxs;
+        final activeTxs = rawTxs.where((t) => t['is_voided'] != true);
+        final txs = filterActive
+            ? activeTxs.where((t) => t['outlet_code'] == filterCode).toList()
+            : activeTxs.toList();
         final exps = filterActive ? rawExps.where((e) => e['outlet_code'] == filterCode).toList() : rawExps;
         final stocks = filterActive ? rawStocks.where((s) => s['outlet_code'] == filterCode).toList() : rawStocks;
 
@@ -400,6 +407,11 @@ class SupabaseSyncService {
                 cashierName: t['cashier_name'] as String? ?? 'Staf Kasir',
                 outletCode: t['outlet_code'] as String? ?? 'SD01',
                 notes: t['notes'] as String?,
+                isVoided: t['is_voided'] == true,
+                voidedAt:
+                    DateTime.tryParse(t['voided_at'] as String? ?? ''),
+                voidReason: t['void_reason'] as String?,
+                voidedBy: t['voided_by'] as String?,
               ))
           .toList();
 

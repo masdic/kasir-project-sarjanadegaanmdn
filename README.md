@@ -78,7 +78,7 @@ flowchart TD
     LOGIN["🔐 Login PIN Kasir\nCabang 1 (1234) | Cabang 2 (5678) | Owner (8888)"]
     MENU["🏠 Dashboard Menu Utama\n(CashierMenuScreen)"]
     POS["🛒 Mesin Kasir POS\n(CashierPosScreen)"]
-    ANTRIAN["📋 Antrean Meja / Pelanggan"]
+    RIWAYAT["🧾 Riwayat Nota per Cabang"]
     DISTRIBUSI["🥥 Distribusi Stok Kelapa Masuk"]
     BUKU_KAS["📒 Buku Kas & Pengeluaran Harian"]
     SETTING["⚙️ Panel Pengaturan & Preferensi"]
@@ -90,7 +90,7 @@ flowchart TD
     LOGIN -- "PIN Benar" --> MENU
     LOGIN -- "PIN Salah" --> LOGIN
     MENU -- "Tombol Buka Kasir" --> POS
-    MENU -- "Sidebar: Antrean" --> ANTRIAN
+    MENU -- "Sidebar: Riwayat Nota" --> RIWAYAT
     MENU -- "Sidebar: Distribusi" --> DISTRIBUSI
     MENU -- "Sidebar: Buku Kas" --> BUKU_KAS
     MENU -- "Sidebar: Pengaturan" --> SETTING
@@ -187,7 +187,7 @@ flowchart TD
 
 ### 2. 🏠 Dashboard Menu Beranda (`CashierMenuScreen`)
 - Terinspirasi dari antarmuka modern *Chili POS*:
-  - **Sidebar Navigasi Kiri:** Menu Utama, Antrean Meja, Distribusi Kelapa, Buku Kas, Pengaturan.
+  - **Sidebar Navigasi Kiri:** Menu Kasir, Riwayat Nota, Stok Cabang, Distribusi Kelapa, Buku Kas, Pengaturan.
   - **Top Bar Multifungsi:** Kolom pencarian menu, jam realtime, tombol Contoh Struk Nota, dan lonceng notifikasi lapak.
   - **Kartu Kategori Melengkung:** Filter instan `Semua`, `Kelapa Murni`, `Es Cup`, `Paket`, dan `Promo`.
   - **Bottom Status Bar:** Pemantau status shift aktif, estimasi sisa stok kelapa, dan ringkasan kas fisik harian.

@@ -9,6 +9,15 @@ import '../models/transaction_item.dart';
 import '../models/production_log.dart';
 import '../models/expense.dart';
 
+class TransactionVoidException implements Exception {
+  final String message;
+
+  const TransactionVoidException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
@@ -143,6 +152,23 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE Transactions ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0');
     } catch (_) {}
     try {
+      await db.execute(
+        'ALTER TABLE Transactions ADD COLUMN isVoided INTEGER NOT NULL DEFAULT 0',
+      );
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE Transactions ADD COLUMN voidedAt TEXT');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE Transactions ADD COLUMN voidReason TEXT');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE Transactions ADD COLUMN voidedBy TEXT');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE Transactions ADD COLUMN voidedBy TEXT');
+    } catch (_) {}
+    try {
       await db.execute('ALTER TABLE Expenses ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0');
     } catch (_) {}
 
@@ -216,6 +242,10 @@ class DatabaseHelper {
         cashierName TEXT DEFAULT 'Staf Kasir',
         outletCode TEXT NOT NULL DEFAULT 'SD01',
         isSynced INTEGER NOT NULL DEFAULT 0,
+        isVoided INTEGER NOT NULL DEFAULT 0,
+        voidedAt TEXT,
+        voidReason TEXT,
+        voidedBy TEXT,
         notes TEXT
       )
     ''');
@@ -520,6 +550,68 @@ class DatabaseHelper {
     });
   }
 
+  Future<void> voidTransaction({
+    required int transactionId,
+    required String outletCode,
+    required String reason,
+    required String voidedBy,
+  }) async {
+    final cleanReason = reason.trim();
+    if (cleanReason.isEmpty) {
+      throw const TransactionVoidException('Alasan pembatalan wajib diisi.');
+    }
+
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'Transactions',
+        where: 'id = ?',
+        whereArgs: [transactionId],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw const TransactionVoidException('Nota tidak ditemukan.');
+      }
+
+      final transaction = rows.first;
+      if ((transaction['isVoided'] as num?)?.toInt() == 1) {
+        throw const TransactionVoidException('Nota ini sudah dibatalkan.');
+      }
+      if (transaction['outletCode'] != outletCode) {
+        throw const TransactionVoidException(
+          'Nota bukan milik cabang yang sedang dibuka.',
+        );
+      }
+
+      final items = await txn.query(
+        'TransactionItems',
+        where: 'transactionId = ?',
+        whereArgs: [transactionId],
+      );
+      for (final item in items) {
+        await _adjustBranchStock(
+          txn,
+          outletCode,
+          item['productId'] as int,
+          (item['quantity'] as num).toInt(),
+        );
+      }
+
+      await txn.update(
+        'Transactions',
+        {
+          'isVoided': 1,
+          'voidedAt': DateTime.now().toIso8601String(),
+          'voidReason': cleanReason,
+          'voidedBy': voidedBy,
+          'isSynced': 0,
+        },
+        where: 'id = ?',
+        whereArgs: [transactionId],
+      );
+    });
+  }
+
   Future<List<TransactionModel>> getTransactions({DateTime? date, String? outletCode}) async {
     final db = await instance.database;
     final whereClauses = <String>[];
@@ -646,7 +738,7 @@ class DatabaseHelper {
     final txResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalRev, COUNT(id) as totalTx 
       FROM Transactions 
-      WHERE transactionDate LIKE ?$outletSql
+      WHERE transactionDate LIKE ? AND isVoided = 0$outletSql
     ''', args);
 
     final totalRev = (txResult.first['totalRev'] as num?)?.toInt() ?? 0;
@@ -690,7 +782,7 @@ class DatabaseHelper {
     final cashResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalCash, COUNT(id) as countCash 
       FROM Transactions 
-      WHERE transactionDate LIKE ? AND UPPER(paymentMethod) = 'TUNAI'$outletSql
+      WHERE transactionDate LIKE ? AND isVoided = 0 AND UPPER(paymentMethod) = 'TUNAI'$outletSql
     ''', args);
 
     final totalCash = (cashResult.first['totalCash'] as num?)?.toInt() ?? 0;
@@ -700,7 +792,7 @@ class DatabaseHelper {
     final qrisResult = await db.rawQuery('''
       SELECT SUM(totalAmount) as totalQris, COUNT(id) as countQris 
       FROM Transactions 
-      WHERE transactionDate LIKE ? AND paymentMethod = 'QRIS'$outletSql
+      WHERE transactionDate LIKE ? AND isVoided = 0 AND paymentMethod = 'QRIS'$outletSql
     ''', args);
 
     final totalQris = (qrisResult.first['totalQris'] as num?)?.toInt() ?? 0;
@@ -773,7 +865,7 @@ class DatabaseHelper {
       FROM TransactionItems ti
       INNER JOIN Transactions t ON ti.transactionId = t.id
       LEFT JOIN Products p ON ti.productId = p.id
-      WHERE t.transactionDate LIKE ?$outletSql
+      WHERE t.transactionDate LIKE ? AND t.isVoided = 0$outletSql
     ''', args);
 
     final totalCogs = (cogsResult.first['totalCogs'] as num?)?.toInt() ?? 0;

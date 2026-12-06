@@ -56,7 +56,8 @@
 │ 📋 Menu  │  [Search Bar]                                  │
 │ Kasir    │                                                │
 │          │  [Semua] [Es Degan] [Degan Utuh] [Air] [Spesial]│
-│ 👥 Meja  │                                                │
+│ 🧾 Nota  │                                                │
+│ 📦 Stok  │                                                │
 │          │  ┌───────┐ ┌───────┐ ┌───────┐               │
 │ 🚚 Kirim │  │ Foto  │ │ Foto  │ │ Foto  │               │
 │ Kelapa   │  │Produk1│ │Produk2│ │Produk3│               │
@@ -70,7 +71,7 @@
 ```
 
 **Komponen:**
-- Sidebar 5 nav item
+- Sidebar 6 nav item, termasuk Riwayat Nota dan Stok Cabang
 - 5 Kartu Kategori horizontal scroll
 - Grid 21 produk (foto + nama + harga)
 - Search bar produk

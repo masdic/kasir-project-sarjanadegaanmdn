@@ -1103,11 +1103,17 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   // TAB 4: AUDIT NOTA TRANSAKSI & BIAYA LAPAK HARI INI
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildAuditTab() {
+    final activeTransactionCount =
+        _transactions.where((tx) => !tx.isVoided).length;
+    final voidedTransactionCount =
+        _transactions.where((tx) => tx.isVoided).length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildBranchFilterBar(),
-        Text('Riwayat Transaksi Hari Ini (${_transactions.length} Nota)',
+        Text(
+            'Riwayat Transaksi Hari Ini ($activeTransactionCount Nota • $voidedTransactionCount Batal)',
             style: const TextStyle(
                 fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
         const SizedBox(height: 10),
@@ -1125,12 +1131,19 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                           ? Icons.qr_code_2
                           : Icons.payments_outlined,
                       color: _emeraldDark),
-                  title: Text('${tx.invoiceNumber} • ${_rp(tx.totalAmount)}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800, fontSize: 13)),
+                  title: Text(
+                    '${tx.invoiceNumber} • ${_rp(tx.totalAmount)}${tx.isVoided ? ' • BATAL' : ''}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: tx.isVoided ? Colors.red.shade700 : _navyDark,
+                    ),
+                  ),
                   subtitle: Text(
-                      '[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}',
-                      style: const TextStyle(fontSize: 11.5)),
+                    '[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}'
+                    '${tx.isVoided ? '\nAlasan: ${tx.voidReason ?? '-'}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
                 ),
               )),
         const SizedBox(height: 20),

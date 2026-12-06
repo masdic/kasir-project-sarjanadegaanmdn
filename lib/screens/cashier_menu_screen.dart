@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'cashier_pos_screen.dart';
 import 'cash_settlement_sheet.dart';
 import 'cashier_history_sheet.dart';
+import 'cashier_stock_sheet.dart';
 import '../database/database_helper.dart';
 import '../models/product.dart';
 import '../services/sound_service.dart';
@@ -76,7 +77,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
   // ── Daftar Menu Navigasi Samping (Sidebar) ──────────────────────────────────
   final List<_NavItemData> _navItems = const [
     _NavItemData('Menu Kasir', Icons.point_of_sale_rounded),
-    _NavItemData('Antrean Meja', Icons.people_outline_rounded),
+    _NavItemData('Riwayat Nota', Icons.receipt_long_rounded),
+    _NavItemData('Stok Cabang', Icons.inventory_2_outlined),
     _NavItemData('Distribusi Kelapa', Icons.local_shipping_outlined),
     _NavItemData('Buku Kas & Biaya', Icons.account_balance_wallet_outlined),
     _NavItemData('Pengaturan', Icons.settings_outlined),
@@ -603,14 +605,30 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                 final item = _navItems[i];
                 final isActive = _selectedNavIndex == i;
                 return InkWell(
-                  onTap: () {
+                  onTap: () async {
                     setState(() => _selectedNavIndex = i);
-                    // Index 4 = Pengaturan → tampilkan sub-menu logout
-                    if (i == 4) _showSettingsPanel();
-                    // Index 3 = Buku Kas & Biaya → buka Sheet Hitung Kas & Setoran
-                    if (i == 3) _openCashSettlement();
-                    // Index 2 = Distribusi Kelapa → buka Pop-up Kiriman Kelapa
-                    if (i == 2) _showPendingTransfersPopup();
+                    if (i == 1) {
+                      await CashierHistorySheet.show(
+                        context,
+                        branchName: widget.branchName,
+                      );
+                      if (!mounted) return;
+                      setState(() => _selectedNavIndex = 0);
+                    }
+                    if (i == 2) {
+                      await CashierStockSheet.show(
+                        context,
+                        branchName: widget.branchName,
+                      );
+                      if (!mounted) return;
+                      setState(() => _selectedNavIndex = 0);
+                    }
+                    // Index 5 = Pengaturan → tampilkan sub-menu logout
+                    if (i == 5) _showSettingsPanel();
+                    // Index 4 = Buku Kas & Biaya → buka Sheet Hitung Kas & Setoran
+                    if (i == 4) _openCashSettlement();
+                    // Index 3 = Distribusi Kelapa → buka Pop-up Kiriman Kelapa
+                    if (i == 3) _showPendingTransfersPopup();
                   },
                   borderRadius: BorderRadius.circular(999),
                   child: AnimatedContainer(
@@ -648,7 +666,7 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (i == 2 && _pendingTransfers.isNotEmpty)
+                        if (i == 3 && _pendingTransfers.isNotEmpty)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(

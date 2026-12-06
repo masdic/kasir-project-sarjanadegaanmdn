@@ -11,6 +11,10 @@ class TransactionModel {
   final String cashierName;
   final String outletCode;
   final String? notes;
+  final bool isVoided;
+  final DateTime? voidedAt;
+  final String? voidReason;
+  final String? voidedBy;
   final List<TransactionItem> items;
 
   TransactionModel({
@@ -24,6 +28,10 @@ class TransactionModel {
     this.cashierName = 'Staf Kasir',
     this.outletCode = 'SD01',
     this.notes,
+    this.isVoided = false,
+    this.voidedAt,
+    this.voidReason,
+    this.voidedBy,
     this.items = const [],
   });
 
@@ -39,6 +47,10 @@ class TransactionModel {
       'cashierName': cashierName,
       'outletCode': outletCode,
       'notes': notes,
+      'isVoided': isVoided ? 1 : 0,
+      'voidedAt': voidedAt?.toIso8601String(),
+      'voidReason': voidReason,
+      'voidedBy': voidedBy,
     };
   }
 
@@ -46,6 +58,7 @@ class TransactionModel {
     final invoice = map['invoiceNumber'] as String? ?? '';
     final notes = map['notes'] as String?;
     final rawOutlet = map['outletCode'] as String?;
+    final rawIsVoided = map['isVoided'];
     final resolvedOutlet = (rawOutlet != null && rawOutlet.isNotEmpty)
         ? rawOutlet
         : ((invoice.contains('SD02') || (notes ?? '').contains('SD02')) ? 'SD02' : 'SD01');
@@ -61,6 +74,11 @@ class TransactionModel {
       cashierName: map['cashierName'] as String? ?? 'Staf Kasir',
       outletCode: resolvedOutlet,
       notes: notes,
+      isVoided: rawIsVoided == true ||
+          (rawIsVoided is num && rawIsVoided != 0),
+      voidedAt: DateTime.tryParse(map['voidedAt'] as String? ?? ''),
+      voidReason: map['voidReason'] as String?,
+      voidedBy: map['voidedBy'] as String?,
       items: items,
     );
   }

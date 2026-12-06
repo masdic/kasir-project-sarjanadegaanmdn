@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../constants/pin_codes.dart';
 import '../database/database_helper.dart';
 import '../models/transaction_model.dart';
+import '../services/supabase_sync_service.dart';
 
 /// Modal Daftar Riwayat Transaksi Hari Ini Khusus Cabang Aktif
 /// Memudahkan kasir mengecek nota sebelumnya dan menampilkan ulang struk digital.
@@ -30,6 +35,8 @@ class CashierHistorySheet extends StatefulWidget {
 
 class _CashierHistorySheetState extends State<CashierHistorySheet> {
   bool _isLoading = true;
+  bool _isVoidingTransaction = false;
+  String? _loadError;
   List<TransactionModel> _allTx = [];
   String _searchQuery = '';
   String _methodFilter = 'ALL'; // 'ALL', 'TUNAI', 'QRIS'
@@ -49,16 +56,28 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
   }
 
   Future<void> _loadHistory() async {
-    setState(() => _isLoading = true);
-    final txs = await DatabaseHelper.instance.getTransactions(
-      date: DateTime.now(),
-      outletCode: _outletCode,
-    );
-    if (mounted) {
-      setState(() {
-        _allTx = txs;
-        _isLoading = false;
-      });
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final txs = await DatabaseHelper.instance.getTransactions(
+        date: DateTime.now(),
+        outletCode: _outletCode,
+      );
+      if (mounted) {
+        setState(() {
+          _allTx = txs;
+          _isLoading = false;
+        });
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() {
+          _loadError = 'Riwayat gagal dimuat: $error';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -68,7 +87,7 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
         return false;
       }
       if (_searchQuery.trim().isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
+        final q = _searchQuery.trim().toLowerCase();
         final matchInv = tx.invoiceNumber.toLowerCase().contains(q);
         final matchItems = tx.items.any((it) => it.productName.toLowerCase().contains(q));
         return matchInv || matchItems;
@@ -103,6 +122,131 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
     return '$day/$month/$year $h:$m WIB';
+  }
+
+  Future<void> _requestVoid(TransactionModel tx) async {
+    if (tx.id == null) {
+      _showVoidMessage('Nota ini tidak memiliki nomor data yang valid.');
+      return;
+    }
+
+    final pinController = TextEditingController();
+    final reasonController = TextEditingController();
+    String? validationMessage;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Batalkan nota?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Nota tetap tersimpan untuk catatan. Stok barang dikembalikan dan omzet/setoran tidak menghitung nota ini. Setelah batal, buat nota baru dengan data yang benar. Uang pelanggan tidak dikembalikan otomatis.',
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: reasonController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Alasan pembatalan',
+                    hintText: 'Contoh: salah pilih menu',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: pinController,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'PIN Owner',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (validationMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    validationMessage!,
+                    style: TextStyle(
+                      color: Colors.red.shade700,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Kembali'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (reasonController.text.trim().isEmpty) {
+                  setDialogState(
+                    () => validationMessage = 'Alasan pembatalan wajib diisi.',
+                  );
+                  return;
+                }
+                if (pinController.text != ownerPinCode) {
+                  setDialogState(() => validationMessage = 'PIN Owner salah.');
+                  return;
+                }
+                Navigator.pop(dialogContext, reasonController.text.trim());
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Batalkan Nota'),
+            ),
+          ],
+        ),
+      ),
+    );
+    pinController.dispose();
+    reasonController.dispose();
+
+    if (reason == null || !mounted) return;
+    setState(() => _isVoidingTransaction = true);
+    try {
+      await DatabaseHelper.instance.voidTransaction(
+        transactionId: tx.id!,
+        outletCode: _outletCode,
+        reason: reason,
+        voidedBy: 'Owner',
+      );
+    } on TransactionVoidException catch (error) {
+      _showVoidMessage(error.message);
+      return;
+    } on Exception catch (error) {
+      _showVoidMessage('Nota gagal dibatalkan: $error');
+      return;
+    } finally {
+      if (mounted) setState(() => _isVoidingTransaction = false);
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    await _loadHistory();
+    unawaited(
+      SupabaseSyncService.instance.syncNow(currentOutletCode: _outletCode),
+    );
+    _showVoidMessage('Nota berhasil dibatalkan.');
+  }
+
+  void _showVoidMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   void _showReceiptPreview(TransactionModel tx) {
@@ -143,6 +287,26 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
                   style: const TextStyle(fontSize: 11, color: _textMuted),
                   textAlign: TextAlign.center,
                 ),
+                if (tx.isVoided) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'NOTA DIBATALKAN',
+                    style: TextStyle(
+                      color: Colors.red.shade700,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    'Alasan: ${tx.voidReason ?? '-'}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12, color: _textMuted),
+                  ),
+                  if (tx.voidedAt != null)
+                    Text(
+                      'Waktu batal: ${_formatDateTimeShort(tx.voidedAt!)}',
+                      style: const TextStyle(fontSize: 11, color: _textMuted),
+                    ),
+                ],
                 const SizedBox(height: 14),
                 const Divider(color: _borderColor, height: 1),
                 const SizedBox(height: 10),
@@ -192,6 +356,27 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (!tx.isVoided) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _isVoidingTransaction
+                          ? null
+                          : () => _requestVoid(tx),
+                      icon: const Icon(Icons.cancel_outlined),
+                      label: Text(
+                        _isVoidingTransaction
+                            ? 'Membatalkan...'
+                            : 'Batalkan Nota',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red.shade700,
+                        side: BorderSide(color: Colors.red.shade200),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -216,7 +401,14 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.of(context).size.height * 0.88;
     final filtered = _filteredTx;
-    final totalOmzet = _allTx.fold<int>(0, (sum, tx) => sum + tx.totalAmount);
+    final activeTransactions = _allTx.where((tx) => !tx.isVoided);
+    final activeTransactionCount = activeTransactions.length;
+    final voidedTransactionCount =
+        _allTx.where((tx) => tx.isVoided).length;
+    final totalOmzet = activeTransactions.fold<int>(
+      0,
+      (sum, tx) => sum + tx.totalAmount,
+    );
 
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -261,7 +453,7 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textDark),
                         ),
                         Text(
-                          '${widget.branchName} ($_outletCode) • ${_allTx.length} Nota • ${_rp(totalOmzet)}',
+                          '${widget.branchName} ($_outletCode) • $activeTransactionCount Nota • Omzet ${_rp(totalOmzet)} • $voidedTransactionCount Batal',
                           style: const TextStyle(fontSize: 12, color: _textMuted, fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -320,16 +512,46 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator(color: _primaryGreen))
-                  : filtered.isEmpty
-                      ? const Center(
+                  : _loadError != null
+                      ? Center(
                           child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'Belum ada transaksi hari ini di cabang ini.',
-                              style: TextStyle(color: _textMuted, fontSize: 13.5),
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _loadError!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton(
+                                  onPressed: _loadHistory,
+                                  child: const Text('Coba Lagi'),
+                                ),
+                              ],
                             ),
                           ),
                         )
+                  : filtered.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _allTx.isEmpty
+                              ? 'Belum ada transaksi hari ini di cabang ini.'
+                              : 'Tidak ada nota yang cocok dengan pencarian atau filter.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _textMuted,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    )
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
                           itemCount: filtered.length,
@@ -337,6 +559,7 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
                           itemBuilder: (ctx, idx) {
                             final tx = filtered[idx];
                             final isQris = tx.paymentMethod.toUpperCase() == 'QRIS';
+                            final isVoided = tx.isVoided;
                             final itemSummary = tx.items.isEmpty
                                 ? 'Ketuk untuk lihat detail nota'
                                 : tx.items.map((e) => '${e.productName} x${e.quantity}').join(', ');
@@ -356,12 +579,24 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: isQris ? const Color(0xFFE0F2FE) : const Color(0xFFDCFCE7),
+                                        color: isVoided
+                                            ? const Color(0xFFFEE2E2)
+                                            : (isQris
+                                                ? const Color(0xFFE0F2FE)
+                                                : const Color(0xFFDCFCE7)),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Icon(
-                                        isQris ? Icons.qr_code_2_rounded : Icons.payments_outlined,
-                                        color: isQris ? const Color(0xFF0284C7) : _primaryDark,
+                                        isVoided
+                                            ? Icons.cancel_outlined
+                                            : (isQris
+                                                ? Icons.qr_code_2_rounded
+                                                : Icons.payments_outlined),
+                                        color: isVoided
+                                            ? Colors.red.shade700
+                                            : (isQris
+                                                ? const Color(0xFF0284C7)
+                                                : _primaryDark),
                                         size: 20,
                                       ),
                                     ),
@@ -405,19 +640,27 @@ class _CashierHistorySheetState extends State<CashierHistorySheet> {
                                       children: [
                                         Text(
                                           _rp(tx.totalAmount),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w900,
-                                            color: _primaryDark,
+                                            color: isVoided
+                                                ? Colors.red.shade700
+                                                : _primaryDark,
                                           ),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          tx.paymentMethod.toUpperCase(),
+                                          isVoided
+                                              ? 'BATAL • ${tx.paymentMethod.toUpperCase()}'
+                                              : tx.paymentMethod.toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
-                                            color: isQris ? const Color(0xFF0284C7) : _primaryDark,
+                                            color: isVoided
+                                                ? Colors.red.shade700
+                                                : (isQris
+                                                    ? const Color(0xFF0284C7)
+                                                    : _primaryDark),
                                           ),
                                         ),
                                       ],

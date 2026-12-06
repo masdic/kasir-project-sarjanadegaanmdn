@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:kasir_pos/assets/coconut_image.dart';
 
+import 'constants/pin_codes.dart';
 import 'screens/cashier_menu_screen.dart';
 import 'screens/owner_dashboard_screen.dart';
 
@@ -164,11 +165,12 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
     String greeting = '';
 
     if (_isOwnerMode) {
-      if (_enteredPin == '8888') {
+      if (_enteredPin == ownerPinCode) {
         isValid = true;
         greeting =
             'Selamat datang, Pemilik Usaha (Dicky). Kontrol penuh aktif.';
-      } else if (_enteredPin == '1234' || _enteredPin == '5678') {
+      } else if (_enteredPin == branchOnePinCode ||
+          _enteredPin == branchTwoPinCode) {
         setState(() {
           _isError = true;
           _errorMessage = 'Ini adalah PIN Kasir. Silakan beralih ke tab Cabang 1 atau Cabang 2.';
@@ -177,11 +179,11 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
         return;
       }
     } else if (_selectedRole == 'Cabang 1') {
-      if (_enteredPin == '1234') {
+      if (_enteredPin == branchOnePinCode) {
         isValid = true;
         greeting =
             'Berhasil! Selamat bertugas Kasir Cabang 1 (Shift $_selectedShift).';
-      } else if (_enteredPin == '5678') {
+      } else if (_enteredPin == branchTwoPinCode) {
         setState(() {
           _isError = true;
           _errorMessage =
@@ -189,16 +191,16 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
         });
         _scheduleAutoReset();
         return;
-      } else if (_enteredPin == '8888') {
+      } else if (_enteredPin == ownerPinCode) {
         isValid = true;
         greeting = 'Halo Owner (Dicky)! Masuk di mode Cabang 1.';
       }
     } else if (_selectedRole == 'Cabang 2') {
-      if (_enteredPin == '5678') {
+      if (_enteredPin == branchTwoPinCode) {
         isValid = true;
         greeting =
             'Berhasil! Selamat bertugas Kasir Cabang 2 (Shift $_selectedShift).';
-      } else if (_enteredPin == '1234') {
+      } else if (_enteredPin == branchOnePinCode) {
         setState(() {
           _isError = true;
           _errorMessage =
@@ -206,7 +208,7 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
         });
         _scheduleAutoReset();
         return;
-      } else if (_enteredPin == '8888') {
+      } else if (_enteredPin == ownerPinCode) {
         isValid = true;
         greeting = 'Halo Owner (Dicky)! Masuk di mode Cabang 2.';
       }
