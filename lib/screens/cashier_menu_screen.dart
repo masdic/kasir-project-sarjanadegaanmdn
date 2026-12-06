@@ -47,10 +47,13 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
 
   // ── Data Real-time SQLite Kasir & Setoran ─────────────────────────────────
   int _liveDepositCash = 100000;
+  int _liveTotalRevenue = 0;
   int _liveCashRevenue = 0;
   int _liveQrisRevenue = 0;
   int _liveCoconutStock = 0;
   int _liveTxCount = 0;
+  int _liveItemsSold = 0;
+  int _lowStockCount = 0;
   List<Product> _products = [];
   List<Map<String, dynamic>> _pendingTransfers = [];
   bool _hasShownTransferPopup = false;
@@ -115,10 +118,13 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
         _ringtoneUri = SoundService.instance.ringtoneUri;
         _ringtoneTitle = SoundService.instance.ringtoneTitle;
         _liveDepositCash = data['depositCash'] as int? ?? 100000;
+        _liveTotalRevenue = data['totalRevenue'] as int? ?? 0;
         _liveCashRevenue = data['cashRevenue'] as int? ?? 0;
         _liveQrisRevenue = data['qrisRevenue'] as int? ?? 0;
         _liveCoconutStock = data['coconutStock'] as int? ?? 0;
         _liveTxCount = data['transactionCount'] as int? ?? 0;
+        _liveItemsSold = data['itemsSold'] as int? ?? 0;
+        _lowStockCount = prods.where((p) => p.stock < 10).length;
         _products = prods;
         _pendingTransfers = pending;
       });
@@ -513,6 +519,10 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              // Ringkasan Penjualan, Akses Cepat, Stok & Notifikasi
+                              _buildCashierOverviewSection(isWide),
+                              const SizedBox(height: 20),
+
                               // Kategori Menu (Kartu Horizontal)
                               _buildCategoryHeaderRow(),
                               const SizedBox(height: 20),
@@ -614,21 +624,24 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                       );
                       if (!mounted) return;
                       setState(() => _selectedNavIndex = 0);
-                    }
-                    if (i == 2) {
+                      await _loadLiveStats();
+                    } else if (i == 2) {
                       await CashierStockSheet.show(
                         context,
                         branchName: widget.branchName,
                       );
                       if (!mounted) return;
                       setState(() => _selectedNavIndex = 0);
+                    } else if (i == 3) {
+                      // Index 3 = Distribusi Kelapa → buka Pop-up Kiriman Kelapa
+                      _showPendingTransfersPopup();
+                    } else if (i == 4) {
+                      // Index 4 = Buku Kas & Biaya → buka Sheet Hitung Kas & Setoran
+                      _openCashSettlement();
+                    } else if (i == 5) {
+                      // Index 5 = Pengaturan → tampilkan sub-menu logout
+                      _showSettingsPanel();
                     }
-                    // Index 5 = Pengaturan → tampilkan sub-menu logout
-                    if (i == 5) _showSettingsPanel();
-                    // Index 4 = Buku Kas & Biaya → buka Sheet Hitung Kas & Setoran
-                    if (i == 4) _openCashSettlement();
-                    // Index 3 = Distribusi Kelapa → buka Pop-up Kiriman Kelapa
-                    if (i == 3) _showPendingTransfersPopup();
                   },
                   borderRadius: BorderRadius.circular(999),
                   child: AnimatedContainer(
@@ -855,6 +868,230 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
             label: const Text('Contoh Struk', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
           ),
         ],
+      ),
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  2B. RINGKASAN PENJUALAN & AKSES CEPAT KASIR
+  // ══════════════════════════════════════════════════════════════════════════
+  Widget _buildCashierOverviewSection(bool isWide) {
+    final hasTransfer = _pendingTransfers.isNotEmpty;
+    final notifTitle = hasTransfer
+        ? '${_pendingTransfers.length} Kiriman Masuk'
+        : (_lowStockCount > 0 ? '$_lowStockCount Stok Menipis' : '$_liveCoconutStock Butir Kelapa');
+    final notifSub = hasTransfer
+        ? 'Ketuk untuk terima stok kelapa'
+        : (_lowStockCount > 0 ? 'Barang < 10 pcs • Ketuk cek stok' : 'Stok kelapa siap racik');
+    final notifColor = hasTransfer
+        ? const Color(0xFFD97706)
+        : (_lowStockCount > 0 ? const Color(0xFFDC2626) : _primaryDark);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 4 Kartu Ringkasan Outlet (Grid 4 kolom lebar / 2x2 layar kecil)
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: isWide ? 4 : 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: isWide ? 2.0 : 1.7,
+          children: [
+            _buildSummaryCard(
+              title: 'Omzet Hari Ini',
+              value: _formatRupiah(_liveTotalRevenue),
+              subtitle: 'Tunai ${_formatRupiah(_liveCashRevenue)} • QRIS ${_formatRupiah(_liveQrisRevenue)}',
+              icon: Icons.payments_outlined,
+              color: _primaryDark,
+              onTap: _openCashSettlement,
+            ),
+            _buildSummaryCard(
+              title: 'Total Transaksi',
+              value: '$_liveTxCount Nota',
+              subtitle: 'Ketuk lihat riwayat nota',
+              icon: Icons.receipt_long_rounded,
+              color: const Color(0xFF0284C7),
+              onTap: () async {
+                await CashierHistorySheet.show(
+                  context,
+                  branchName: widget.branchName,
+                );
+                if (mounted) await _loadLiveStats();
+              },
+            ),
+            _buildSummaryCard(
+              title: 'Produk Terjual',
+              value: '$_liveItemsSold Item',
+              subtitle: 'Cup & kelapa terjual hari ini',
+              icon: Icons.local_drink_outlined,
+              color: const Color(0xFF7C3AED),
+              onTap: () => _openPosScreen(),
+            ),
+            _buildSummaryCard(
+              title: 'Notifikasi & Stok',
+              value: notifTitle,
+              subtitle: notifSub,
+              icon: hasTransfer
+                  ? Icons.local_shipping_outlined
+                  : (_lowStockCount > 0 ? Icons.warning_amber_rounded : Icons.eco_outlined),
+              color: notifColor,
+              onTap: hasTransfer
+                  ? _showPendingTransfersPopup
+                  : () => CashierStockSheet.show(
+                        context,
+                        branchName: widget.branchName,
+                      ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // Akses Cepat Kasir
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            ElevatedButton.icon(
+              onPressed: () => _openPosScreen(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _primaryDark,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.point_of_sale_rounded, size: 18),
+              label: const Text(
+                'Mulai Transaksi (POS)',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => CashierStockSheet.show(
+                context,
+                branchName: widget.branchName,
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _textDark,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: _borderColor),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.inventory_2_outlined, size: 17, color: _primaryDark),
+              label: const Text(
+                'Cek Stok',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await CashierHistorySheet.show(
+                  context,
+                  branchName: widget.branchName,
+                );
+                if (mounted) await _loadLiveStats();
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _textDark,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: _borderColor),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.history_rounded, size: 17, color: Color(0xFF0284C7)),
+              label: const Text(
+                'Riwayat Transaksi',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: _openCashSettlement,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _textDark,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: _borderColor),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.lock_clock_outlined, size: 17, color: Color(0xFFD97706)),
+              label: Text(
+                'Tutup Shift ${widget.shiftName}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummaryCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _borderColor),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x06000000),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: _textMuted,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              subtitle,
+              style: const TextStyle(fontSize: 10.5, color: _textMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1171,10 +1408,15 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
         child: Row(
           children: [
             InkWell(
-              onTap: () => CashierHistorySheet.show(
-                context,
-                branchName: widget.branchName,
-              ),
+              onTap: () async {
+                await CashierHistorySheet.show(
+                  context,
+                  branchName: widget.branchName,
+                );
+                if (mounted) {
+                  await _loadLiveStats();
+                }
+              },
               borderRadius: BorderRadius.circular(999),
               child: _buildTrackerPill('T1', 'Shift ${widget.shiftName} • $_liveTxCount Transaksi', '${widget.branchName} • Lihat Nota', const Color(0xFFFEF3C7), const Color(0xFFB45309)),
             ),

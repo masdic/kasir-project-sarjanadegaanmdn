@@ -436,11 +436,14 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                   // Tombol Riwayat Transaksi Hari Ini (Cabang Aktif)
                   IconButton(
                     tooltip: 'Riwayat Transaksi Hari Ini',
-                    onPressed: () {
-                      CashierHistorySheet.show(
+                    onPressed: () async {
+                      await CashierHistorySheet.show(
                         context,
                         branchName: widget.branchName,
                       );
+                      if (mounted) {
+                        await _loadProducts();
+                      }
                     },
                     icon: const Icon(Icons.receipt_long_rounded, size: 20, color: Color(0xFF0284C7)),
                     style: IconButton.styleFrom(

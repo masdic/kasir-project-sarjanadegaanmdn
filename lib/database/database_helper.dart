@@ -166,9 +166,6 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE Transactions ADD COLUMN voidedBy TEXT');
     } catch (_) {}
     try {
-      await db.execute('ALTER TABLE Transactions ADD COLUMN voidedBy TEXT');
-    } catch (_) {}
-    try {
       await db.execute('ALTER TABLE Expenses ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0');
     } catch (_) {}
 
@@ -815,7 +812,16 @@ class DatabaseHelper {
     final totalRevenue = totalCash + totalQris;
     final totalTransactions = countCash + countQris;
 
-    // 6. Cek Sisa Stok Kelapa per cabang (atau gabungan semua cabang)
+    // 6. Total item/produk terjual hari ini (tidak termasuk nota batal/void)
+    final itemsSoldResult = await db.rawQuery('''
+      SELECT SUM(ti.quantity) as itemsSold
+      FROM TransactionItems ti
+      INNER JOIN Transactions t ON ti.transactionId = t.id
+      WHERE t.transactionDate LIKE ? AND t.isVoided = 0$outletSql
+    ''', args);
+    final itemsSold = (itemsSoldResult.first['itemsSold'] as num?)?.toInt() ?? 0;
+
+    // 7. Cek Sisa Stok Kelapa per cabang (atau gabungan semua cabang)
     final stockResult = filterByOutlet
         ? await db.rawQuery('''
             SELECT SUM(COALESCE(bs.stock, p.stock)) as coconutStock
@@ -842,6 +848,7 @@ class DatabaseHelper {
       'totalExpenses': totalExp,
       'totalRevenue': totalRevenue,
       'transactionCount': totalTransactions,
+      'itemsSold': itemsSold,
       'depositCash': physicalCashToDeposit,
       'coconutStock': coconutStock,
     };
