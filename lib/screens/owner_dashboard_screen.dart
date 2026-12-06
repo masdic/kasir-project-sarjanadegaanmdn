@@ -68,7 +68,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         outletCode: _selectedBranch,
       );
 
-      final products = await db.getProducts(query: null, outletCode: _selectedBranch);
+      final products =
+          await db.getProducts(query: null, outletCode: _selectedBranch);
       final transfers = await db.getAllStockTransfers();
 
       if (cloudData != null) {
@@ -381,7 +382,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 820;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isWide = screenW >= 820;
+    final isCompactBar = screenW < 540;
 
     return Scaffold(
       backgroundColor: _bgCanvas,
@@ -401,18 +404,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               child: const Text('👑', style: TextStyle(fontSize: 16)),
             ),
             const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Ruang Kontrol Owner • Mas Dicky',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  'Sarjana Degan Madiun • Mode Pemilik',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                ),
-              ],
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ruang Kontrol Owner • Mas Dicky',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    'Sarjana Degan Madiun • Mode Pemilik',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -429,17 +436,24 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Muat Ulang Data',
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: TextButton.icon(
+          if (isCompactBar)
+            IconButton(
               onPressed: _confirmLogout,
-              icon: const Icon(Icons.logout_rounded,
-                  size: 18, color: Color(0xFFFCA5A5)),
-              label: const Text('Keluar',
-                  style: TextStyle(
-                      color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700)),
+              icon: const Icon(Icons.logout_rounded, color: Color(0xFFFCA5A5)),
+              tooltip: 'Keluar',
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: _confirmLogout,
+                icon: const Icon(Icons.logout_rounded,
+                    size: 18, color: Color(0xFFFCA5A5)),
+                label: const Text('Keluar',
+                    style: TextStyle(
+                        color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700)),
+              ),
             ),
-          ),
         ],
       ),
       body: Column(
@@ -588,15 +602,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Grid Metrik Keuangan
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: isWide ? 3 : 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: isWide ? 2.1 : 1.55,
-          children: [
+        // Grid Metrik Keuangan (Responsif HP, Tablet, Desktop)
+        LayoutBuilder(
+          builder: (ctx, box) {
+            final cols = box.maxWidth >= 820 ? 3 : (box.maxWidth >= 320 ? 2 : 1);
+            return GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 112,
+              ),
+              children: [
             _metricCard('Total Omzet ($txCount Nota)', _rp(totalRev),
                 'Tunai + QRIS', Icons.payments_outlined, _emeraldDark),
             _metricCard(
@@ -622,6 +641,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 Icons.eco_outlined,
                 const Color(0xFF0D9488)),
           ],
+            );
+          },
         ),
         const SizedBox(height: 20),
 
@@ -818,11 +839,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Distribusi Stok Kelapa ke Cabang',
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+            const Expanded(
+              child: Text(
+                'Distribusi Stok Kelapa ke Cabang',
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
+            const SizedBox(width: 8),
             ElevatedButton.icon(
               onPressed: coconutProducts.isEmpty
                   ? null
@@ -1103,17 +1128,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   // TAB 4: AUDIT NOTA TRANSAKSI & BIAYA LAPAK HARI INI
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildAuditTab() {
-    final activeTransactionCount =
-        _transactions.where((tx) => !tx.isVoided).length;
-    final voidedTransactionCount =
-        _transactions.where((tx) => tx.isVoided).length;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildBranchFilterBar(),
-        Text(
-            'Riwayat Transaksi Hari Ini ($activeTransactionCount Nota • $voidedTransactionCount Batal)',
+        Text('Riwayat Transaksi Hari Ini (${_transactions.length} Nota)',
             style: const TextStyle(
                 fontSize: 15, fontWeight: FontWeight.w800, color: _navyDark)),
         const SizedBox(height: 10),
@@ -1131,19 +1150,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                           ? Icons.qr_code_2
                           : Icons.payments_outlined,
                       color: _emeraldDark),
-                  title: Text(
-                    '${tx.invoiceNumber} • ${_rp(tx.totalAmount)}${tx.isVoided ? ' • BATAL' : ''}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: tx.isVoided ? Colors.red.shade700 : _navyDark,
-                    ),
-                  ),
+                  title: Text('${tx.invoiceNumber} • ${_rp(tx.totalAmount)}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13)),
                   subtitle: Text(
-                    '[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}'
-                    '${tx.isVoided ? '\nAlasan: ${tx.voidReason ?? '-'}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
+                      '[${tx.outletCode}] • ${tx.paymentMethod} • ${tx.cashierName}',
+                      style: const TextStyle(fontSize: 11.5)),
                 ),
               )),
         const SizedBox(height: 20),

@@ -764,8 +764,11 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
   //  2. TOP APPLICATION BAR
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildTopBar(bool isWide) {
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isCompact = screenW < 640;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 20, vertical: 12),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: _borderColor)),
@@ -794,16 +797,16 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
               ),
               child: Row(
                 children: [
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   const Icon(Icons.search, size: 17, color: _textMuted),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
                       style: const TextStyle(fontSize: 12.5, color: _textDark),
-                      decoration: const InputDecoration(
-                        hintText: 'Cari menu Sarjana Degan...',
-                        hintStyle: TextStyle(fontSize: 12.5, color: _textMuted),
+                      decoration: InputDecoration(
+                        hintText: isCompact ? 'Cari menu...' : 'Cari menu Sarjana Degan...',
+                        hintStyle: const TextStyle(fontSize: 12.5, color: _textMuted),
                         border: InputBorder.none,
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
@@ -823,17 +826,17 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
             ),
           ),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
 
-          // Badge Shift & Jam Realtime
+          // Badge Shift
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: _primaryMint,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
-              'Shift ${widget.shiftName}',
+              isCompact ? widget.shiftName : 'Shift ${widget.shiftName}',
               style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -841,32 +844,42 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
 
-          Text(
-            _formatTime(_now),
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: _textDark,
-              fontFeatures: [FontFeature.tabularFigures()],
+          if (!isCompact) ...[
+            const SizedBox(width: 8),
+            Text(
+              _formatTime(_now),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: _textDark,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-
-          // Tombol Pratinjau Struk (Persis Referensi Kiri)
-          ElevatedButton.icon(
-            onPressed: _showPaymentSuccessDialog,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _textDark,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-              elevation: 0,
+            const SizedBox(width: 10),
+            ElevatedButton.icon(
+              onPressed: _showPaymentSuccessDialog,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _textDark,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.receipt_long, size: 15),
+              label: const Text('Contoh Struk', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
             ),
-            icon: const Icon(Icons.receipt_long, size: 15),
-            label: const Text('Contoh Struk', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-          ),
+          ] else ...[
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: _showPaymentSuccessDialog,
+              tooltip: 'Contoh Struk',
+              icon: const Icon(Icons.receipt_long, size: 19, color: _textDark),
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xFFF1F5F9),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -891,14 +904,19 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 4 Kartu Ringkasan Outlet (Grid 4 kolom lebar / 2x2 layar kecil)
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: isWide ? 4 : 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: isWide ? 2.0 : 1.7,
-          children: [
+        LayoutBuilder(
+          builder: (ctx, box) {
+            final cols = box.maxWidth >= 900 ? 4 : (box.maxWidth >= 320 ? 2 : 1);
+            return GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: cols == 4 ? 110 : 114,
+              ),
+              children: [
             _buildSummaryCard(
               title: 'Omzet Hari Ini',
               value: _formatRupiah(_liveTotalRevenue),
@@ -945,6 +963,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                       ),
             ),
           ],
+            );
+          },
         ),
         const SizedBox(height: 14),
 
@@ -1219,23 +1239,27 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '$_selectedCategory (${filtered.length} Menu)',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _textDark),
+            Expanded(
+              child: Text(
+                '$_selectedCategory (${filtered.length} Menu)',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _textDark),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
+            const SizedBox(width: 8),
             ElevatedButton.icon(
               onPressed: _openPosScreen,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primaryGreen,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 elevation: 0,
               ),
               icon: const Icon(Icons.point_of_sale_rounded, size: 17),
-              label: const Text(
-                'Buka Mesin Kasir POS',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              label: Text(
+                MediaQuery.sizeOf(context).width < 480 ? 'Buka POS' : 'Buka Mesin Kasir POS',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -1272,9 +1296,9 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                 itemCount: filtered.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 0.78,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: w >= 720 ? 0.78 : 0.70,
                 ),
                 itemBuilder: (ctx, i) {
                   final prod = filtered[i];

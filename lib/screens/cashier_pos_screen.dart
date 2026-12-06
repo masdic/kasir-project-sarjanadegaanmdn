@@ -333,164 +333,167 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
             ],
           ),
           child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              child: Row(
-                children: [
-                  // Logo & Judul
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.storefront_outlined,
-                      color: Color(0xFF15803D),
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
+            child: LayoutBuilder(
+              builder: (context, appBarBox) {
+                final isCompactBar = appBarBox.maxWidth < 720;
+                return Padding(
+                  padding: EdgeInsets.symmetric(horizontal: isCompactBar ? 12.0 : 16.0, vertical: 8.0),
+                  child: Row(
                     children: [
-                      const Text(
-                        'Sarjana Degan POS',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
-                          letterSpacing: -0.3,
+                      // Logo & Judul
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.storefront_outlined,
+                          color: Color(0xFF15803D),
+                          size: 20,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(4),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              'Sarjana Degan POS',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                                letterSpacing: -0.3,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              isCompactBar ? '${widget.branchName} • ${widget.shiftName}' : 'Madiun',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                        child: const Text(
-                          'Madiun',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
+                      ),
+                      if (!isCompactBar) ...[
+                        // Sesi Kasir & Shift Chip
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.person_outline, size: 14, color: Color(0xFF15803D)),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${widget.branchName} • Shift ${widget.shiftName}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF334155),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        // Jam Realtime
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFA7F3D0)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.access_time, size: 13, color: Color(0xFF059669)),
+                              const SizedBox(width: 6),
+                              Text(
+                                _formatDateTime(_currentDateTime),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF065F46),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      // Tombol Riwayat Transaksi Hari Ini (Cabang Aktif)
+                      IconButton(
+                        tooltip: 'Riwayat Transaksi Hari Ini',
+                        onPressed: () async {
+                          await CashierHistorySheet.show(
+                            context,
+                            branchName: widget.branchName,
+                          );
+                          if (mounted) {
+                            await _loadProducts();
+                          }
+                        },
+                        icon: const Icon(Icons.receipt_long_rounded, size: 20, color: Color(0xFF0284C7)),
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFE0F2FE),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: const BorderSide(color: Color(0xFFBAE6FD)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // Tombol Hitung Kas & Setoran Tutup Shift
+                      IconButton(
+                        tooltip: 'Hitung Kas & Setoran Tutup Shift',
+                        onPressed: () {
+                          CashSettlementSheet.show(
+                            context,
+                            branchName: widget.branchName,
+                            shiftName: widget.shiftName,
+                            isOwner: widget.isOwner,
+                          );
+                        },
+                        icon: const Icon(Icons.point_of_sale_rounded, size: 20, color: Color(0xFF059669)),
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFDCFCE7),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: const BorderSide(color: Color(0xFFA7F3D0)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // Tombol Logout / Kunci
+                      IconButton(
+                        tooltip: 'Kunci Layar Kasir',
+                        onPressed: _handleLogout,
+                        icon: const Icon(Icons.logout, size: 20, color: Color(0xFF64748B)),
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const Spacer(),
-                  // Sesi Kasir & Shift Chip
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.person_outline, size: 14, color: Color(0xFF15803D)),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${widget.branchName} • Shift ${widget.shiftName}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF334155),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Jam Realtime
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.access_time, size: 13, color: Color(0xFF059669)),
-                        const SizedBox(width: 6),
-                        Text(
-                          _formatDateTime(_currentDateTime),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF065F46),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Tombol Riwayat Transaksi Hari Ini (Cabang Aktif)
-                  IconButton(
-                    tooltip: 'Riwayat Transaksi Hari Ini',
-                    onPressed: () async {
-                      await CashierHistorySheet.show(
-                        context,
-                        branchName: widget.branchName,
-                      );
-                      if (mounted) {
-                        await _loadProducts();
-                      }
-                    },
-                    icon: const Icon(Icons.receipt_long_rounded, size: 20, color: Color(0xFF0284C7)),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFE0F2FE),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: Color(0xFFBAE6FD)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Tombol Hitung Kas & Setoran Tutup Shift
-                  IconButton(
-                    tooltip: 'Hitung Kas & Setoran Tutup Shift',
-                    onPressed: () {
-                      CashSettlementSheet.show(
-                        context,
-                        branchName: widget.branchName,
-                        shiftName: widget.shiftName,
-                        isOwner: widget.isOwner,
-                      );
-                    },
-                    icon: const Icon(Icons.point_of_sale_rounded, size: 20, color: Color(0xFF059669)),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFDCFCE7),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: Color(0xFFA7F3D0)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Tombol Logout / Kunci
-                  IconButton(
-                    tooltip: 'Kunci Layar Kasir',
-                    onPressed: _handleLogout,
-                    icon: const Icon(Icons.logout, size: 20, color: Color(0xFF64748B)),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFF8FAFC),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -541,23 +544,11 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter Kategori & Pencarian
-          Row(
-            children: [
-              // Kategori Pills
-              _buildCategoryPill('Semua'),
-              const SizedBox(width: 8),
-              _buildCategoryPill('Es Degan Cup'),
-              const SizedBox(width: 8),
-              _buildCategoryPill('Degan Utuh & Kupas'),
-              const SizedBox(width: 8),
-              _buildCategoryPill('Air Kelapa & Morong'),
-              const SizedBox(width: 8),
-              _buildCategoryPill('Menu Spesial'),
-              const Spacer(),
-              // Kolom Pencarian Cepat
-              SizedBox(
-                width: 220,
+          // Filter Kategori & Pencarian (Responsif HP, Tablet, Desktop)
+          LayoutBuilder(
+            builder: (ctx, filterBox) {
+              final searchField = SizedBox(
+                width: filterBox.maxWidth >= 780 ? 220 : double.infinity,
                 height: 38,
                 child: TextField(
                   controller: _searchController,
@@ -593,22 +584,61 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                     ),
                   ),
                 ),
-              ),
-            ],
+              );
+
+              final categoryScroll = SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    _buildCategoryPill('Semua'),
+                    const SizedBox(width: 8),
+                    _buildCategoryPill('Es Degan Cup'),
+                    const SizedBox(width: 8),
+                    _buildCategoryPill('Degan Utuh & Kupas'),
+                    const SizedBox(width: 8),
+                    _buildCategoryPill('Air Kelapa & Morong'),
+                    const SizedBox(width: 8),
+                    _buildCategoryPill('Menu Spesial'),
+                  ],
+                ),
+              );
+
+              if (filterBox.maxWidth >= 780) {
+                return Row(
+                  children: [
+                    Expanded(child: categoryScroll),
+                    const SizedBox(width: 12),
+                    searchField,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  searchField,
+                  const SizedBox(height: 10),
+                  categoryScroll,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 14),
           // Sub-Header Katalog & Aksi Stok Masuk (Distribusi Owner / Kasir)
           Row(
             children: [
-              Text(
-                _selectedCategory == 'Semua' ? 'Katalog Menu Cepat' : 'Kategori: $_selectedCategory',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF1E293B),
+              Expanded(
+                child: Text(
+                  _selectedCategory == 'Semua' ? 'Katalog Menu Cepat' : 'Kategori: $_selectedCategory',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E293B),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: _openCashierCheckTransfersModal,
                 borderRadius: BorderRadius.circular(20),
@@ -729,7 +759,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                               crossAxisCount: crossAxisCount,
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
-                              childAspectRatio: 0.72,
+                              childAspectRatio: gridConstraints.maxWidth < 400 ? 0.68 : 0.72,
                             ),
                             itemCount: _filteredProducts.length,
                             itemBuilder: (ctx, index) {
