@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../constants/pin_codes.dart';
 import '../database/database_helper.dart';
 import '../models/expense.dart';
 import '../services/supabase_sync_service.dart';
@@ -307,6 +308,68 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteExpenseWithOwnerPin(Expense exp) async {
+    if (exp.id == null) return;
+    final pinCtrl = TextEditingController();
+    String? errMsg;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('Hapus Catatan Biaya?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${exp.category} (${_formatRupiah(exp.amount)})\nMenghapus biaya kas kecil membutuhkan otorisasi PIN Owner.',
+                style: const TextStyle(fontSize: 12.5, color: _textMuted),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pinCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'PIN Owner',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (errMsg != null) ...[
+                const SizedBox(height: 8),
+                Text(errMsg!, style: TextStyle(color: Colors.red.shade700, fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () {
+                if (pinCtrl.text != ownerPinCode) {
+                  setDlg(() => errMsg = 'PIN Owner salah.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+              child: const Text('Hapus Biaya'),
+            ),
+          ],
+        ),
+      ),
+    );
+    pinCtrl.dispose();
+    if (ok == true) {
+      await DatabaseHelper.instance.deleteExpense(exp.id!);
+      _loadData();
+    }
   }
 
   // ── Salin & Rangkai Pesan WhatsApp ke Mas Dicky ──────────────────────────────
@@ -907,15 +970,11 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                       ),
                       const SizedBox(width: 6),
                       IconButton(
+                        tooltip: 'Hapus Biaya (PIN Owner)',
                         icon: const Icon(Icons.delete_outline_rounded, size: 16, color: _textMuted),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () async {
-                          if (exp.id != null) {
-                            await DatabaseHelper.instance.deleteExpense(exp.id!);
-                            _loadData();
-                          }
-                        },
+                        onPressed: () => _confirmDeleteExpenseWithOwnerPin(exp),
                       ),
                     ],
                   ),

@@ -177,7 +177,11 @@ class DatabaseHelper {
       )
     ''');
 
-    // Seed stok awal per cabang dari master Products jika belum ada
+    // Seed stok awal per cabang & Bank Stok Pusat dari master Products jika belum ada
+    await db.execute('''
+      INSERT OR IGNORE INTO BranchStocks (outletCode, productId, stock)
+      SELECT 'CENTER', id, stock FROM Products WHERE isActive = 1
+    ''');
     await db.execute('''
       INSERT OR IGNORE INTO BranchStocks (outletCode, productId, stock)
       SELECT 'SD01', id, stock FROM Products WHERE isActive = 1
@@ -284,27 +288,27 @@ class DatabaseHelper {
   }
 
   static const List<Map<String, dynamic>> officialMenuCatalog = [
-    {'productCode': 'SD-001', 'name': 'Es Degan Gula Merah', 'category': 'Es Degan Cup', 'price': 6000, 'costPrice': 2500, 'stock': 50, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_gula_merah.jpg'},
-    {'productCode': 'SD-002', 'name': 'Es Degan Gula Putih', 'category': 'Es Degan Cup', 'price': 6000, 'costPrice': 2500, 'stock': 50, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_gula_putih.jpg'},
-    {'productCode': 'SD-003', 'name': 'Es Degan Original', 'category': 'Es Degan Cup', 'price': 6000, 'costPrice': 2000, 'stock': 50, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_original.jpg'},
-    {'productCode': 'SD-004', 'name': 'Es Degan Melon', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 40, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_melon.jpg'},
-    {'productCode': 'SD-005', 'name': 'Es Degan Vanila', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 40, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_vanila.jpg'},
-    {'productCode': 'SD-006', 'name': 'Air Kelapa 500ml', 'category': 'Air Kelapa & Morong', 'price': 8000, 'costPrice': 4000, 'stock': 30, 'unit': 'Botol', 'isActive': 1, 'imagePath': 'assets/images/menu/air_kelapa_500ml.jpg'},
-    {'productCode': 'SD-007', 'name': 'Air Kelapa 1L', 'category': 'Air Kelapa & Morong', 'price': 15000, 'costPrice': 7500, 'stock': 25, 'unit': 'Botol', 'isActive': 1, 'imagePath': 'assets/images/menu/air_kelapa_1l.jpg'},
-    {'productCode': 'SD-008', 'name': 'Es Degan Jeruk', 'category': 'Es Degan Cup', 'price': 8000, 'costPrice': 3500, 'stock': 40, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_jeruk.jpg'},
-    {'productCode': 'SD-009', 'name': 'Es Teller Sarjana', 'category': 'Es Degan Cup', 'price': 10000, 'costPrice': 4500, 'stock': 35, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_teller_sarjana.jpg'},
-    {'productCode': 'SD-010', 'name': 'Es Degan Susu', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 40, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_susu.jpg'},
-    {'productCode': 'SD-011', 'name': 'Es Degan Tropical', 'category': 'Es Degan Cup', 'price': 8000, 'costPrice': 3500, 'stock': 35, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_tropical.jpg'},
-    {'productCode': 'SD-012', 'name': 'Degan Utuh Besar', 'category': 'Degan Utuh & Kupas', 'price': 15000, 'costPrice': 9500, 'stock': 48, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_utuh_besar.jpg'},
-    {'productCode': 'SD-013', 'name': 'Degan Utuh Kecil', 'category': 'Degan Utuh & Kupas', 'price': 12000, 'costPrice': 7500, 'stock': 40, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_utuh_kecil.jpg'},
-    {'productCode': 'SD-014', 'name': 'Kelapa Sereh/Ijo', 'category': 'Degan Utuh & Kupas', 'price': 22000, 'costPrice': 14000, 'stock': 20, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/kelapa_sereh_ijo.jpg'},
-    {'productCode': 'SD-015', 'name': 'Es Degan Cocopandan', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 40, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_cocopandan.jpg'},
-    {'productCode': 'SD-016', 'name': 'Es Degan Satu Morong', 'category': 'Air Kelapa & Morong', 'price': 15000, 'costPrice': 6500, 'stock': 20, 'unit': 'Morong', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_satu_morong.jpg'},
-    {'productCode': 'SD-017', 'name': 'Es Teller Satu Morong', 'category': 'Air Kelapa & Morong', 'price': 25000, 'costPrice': 11000, 'stock': 15, 'unit': 'Morong', 'isActive': 1, 'imagePath': 'assets/images/menu/es_teller_satu_morong.jpg'},
-    {'productCode': 'SD-018', 'name': 'Degan Kupas', 'category': 'Degan Utuh & Kupas', 'price': 13000, 'costPrice': 8000, 'stock': 30, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_kupas.jpg'},
-    {'productCode': 'SD-019', 'name': 'Degan Jelly Ori', 'category': 'Menu Spesial', 'price': 15000, 'costPrice': 7000, 'stock': 20, 'unit': 'Porsi', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_jelly_ori.jpg'},
-    {'productCode': 'SD-020', 'name': 'Degan Jelly Buah', 'category': 'Menu Spesial', 'price': 25000, 'costPrice': 12000, 'stock': 15, 'unit': 'Porsi', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_jelly_buah.jpg'},
-    {'productCode': 'SD-021', 'name': 'Es Teler Kelapa Muda', 'category': 'Menu Spesial', 'price': 20000, 'costPrice': 9500, 'stock': 15, 'unit': 'Porsi', 'isActive': 1, 'imagePath': 'assets/images/menu/es_teler_kelapa_muda.jpg'},
+    {'productCode': 'SD-001', 'name': 'Es Degan Gula Merah', 'category': 'Es Degan Cup', 'price': 6000, 'costPrice': 2500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_gula_merah.jpg'},
+    {'productCode': 'SD-002', 'name': 'Es Degan Gula Putih', 'category': 'Es Degan Cup', 'price': 6000, 'costPrice': 2500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_gula_putih.jpg'},
+    {'productCode': 'SD-003', 'name': 'Es Degan Original', 'category': 'Es Degan Cup', 'price': 6000, 'costPrice': 2000, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_original.jpg'},
+    {'productCode': 'SD-004', 'name': 'Es Degan Melon', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_melon.jpg'},
+    {'productCode': 'SD-005', 'name': 'Es Degan Vanila', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_vanila.jpg'},
+    {'productCode': 'SD-006', 'name': 'Air Kelapa 500ml', 'category': 'Air Kelapa & Morong', 'price': 8000, 'costPrice': 4000, 'stock': 0, 'unit': 'Botol', 'isActive': 1, 'imagePath': 'assets/images/menu/air_kelapa_500ml.jpg'},
+    {'productCode': 'SD-007', 'name': 'Air Kelapa 1L', 'category': 'Air Kelapa & Morong', 'price': 15000, 'costPrice': 7500, 'stock': 0, 'unit': 'Botol', 'isActive': 1, 'imagePath': 'assets/images/menu/air_kelapa_1l.jpg'},
+    {'productCode': 'SD-008', 'name': 'Es Degan Jeruk', 'category': 'Es Degan Cup', 'price': 8000, 'costPrice': 3500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_jeruk.jpg'},
+    {'productCode': 'SD-009', 'name': 'Es Teller Sarjana', 'category': 'Es Degan Cup', 'price': 10000, 'costPrice': 4500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_teller_sarjana.jpg'},
+    {'productCode': 'SD-010', 'name': 'Es Degan Susu', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_susu.jpg'},
+    {'productCode': 'SD-011', 'name': 'Es Degan Tropical', 'category': 'Es Degan Cup', 'price': 8000, 'costPrice': 3500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_tropical.jpg'},
+    {'productCode': 'SD-012', 'name': 'Degan Utuh Besar', 'category': 'Degan Utuh & Kupas', 'price': 15000, 'costPrice': 9500, 'stock': 0, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_utuh_besar.jpg'},
+    {'productCode': 'SD-013', 'name': 'Degan Utuh Kecil', 'category': 'Degan Utuh & Kupas', 'price': 12000, 'costPrice': 7500, 'stock': 0, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_utuh_kecil.jpg'},
+    {'productCode': 'SD-014', 'name': 'Kelapa Sereh/Ijo', 'category': 'Degan Utuh & Kupas', 'price': 22000, 'costPrice': 14000, 'stock': 0, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/kelapa_sereh_ijo.jpg'},
+    {'productCode': 'SD-015', 'name': 'Es Degan Cocopandan', 'category': 'Es Degan Cup', 'price': 9000, 'costPrice': 3500, 'stock': 0, 'unit': 'Cup', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_cocopandan.jpg'},
+    {'productCode': 'SD-016', 'name': 'Es Degan Satu Morong', 'category': 'Air Kelapa & Morong', 'price': 15000, 'costPrice': 6500, 'stock': 0, 'unit': 'Morong', 'isActive': 1, 'imagePath': 'assets/images/menu/es_degan_satu_morong.jpg'},
+    {'productCode': 'SD-017', 'name': 'Es Teller Satu Morong', 'category': 'Air Kelapa & Morong', 'price': 25000, 'costPrice': 11000, 'stock': 0, 'unit': 'Morong', 'isActive': 1, 'imagePath': 'assets/images/menu/es_teller_satu_morong.jpg'},
+    {'productCode': 'SD-018', 'name': 'Degan Kupas', 'category': 'Degan Utuh & Kupas', 'price': 13000, 'costPrice': 8000, 'stock': 0, 'unit': 'Butir', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_kupas.jpg'},
+    {'productCode': 'SD-019', 'name': 'Degan Jelly Ori', 'category': 'Menu Spesial', 'price': 15000, 'costPrice': 7000, 'stock': 0, 'unit': 'Porsi', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_jelly_ori.jpg'},
+    {'productCode': 'SD-020', 'name': 'Degan Jelly Buah', 'category': 'Menu Spesial', 'price': 25000, 'costPrice': 12000, 'stock': 0, 'unit': 'Porsi', 'isActive': 1, 'imagePath': 'assets/images/menu/degan_jelly_buah.jpg'},
+    {'productCode': 'SD-021', 'name': 'Es Teler Kelapa Muda', 'category': 'Menu Spesial', 'price': 20000, 'costPrice': 9500, 'stock': 0, 'unit': 'Porsi', 'isActive': 1, 'imagePath': 'assets/images/menu/es_teler_kelapa_muda.jpg'},
   ];
 
   Future<void> _syncOfficialMenu(Database db) async {
@@ -440,7 +444,7 @@ class DatabaseHelper {
           ''', args)
         : await db.rawQuery('''
             SELECT p.id, p.productCode, p.name, p.category, p.price, p.costPrice,
-                   COALESCE((SELECT SUM(bs.stock) FROM BranchStocks bs WHERE bs.productId = p.id), p.stock) as stock,
+                   COALESCE((SELECT SUM(bs.stock) FROM BranchStocks bs WHERE bs.productId = p.id AND bs.outletCode IN ('SD01', 'SD02')), p.stock) as stock,
                    p.unit, p.isActive, p.imagePath
             FROM Products p
             WHERE $whereSql
@@ -453,6 +457,7 @@ class DatabaseHelper {
   Future<int> insertProduct(Product product) async {
     final db = await instance.database;
     final id = await db.insert('Products', product.toMap());
+    await _setBranchStock(db, 'CENTER', id, product.stock);
     await _setBranchStock(db, 'SD01', id, product.stock);
     await _setBranchStock(db, 'SD02', id, product.stock);
     return id;
@@ -825,7 +830,7 @@ class DatabaseHelper {
         : await db.rawQuery('''
             SELECT SUM(COALESCE(bs.stock, p.stock)) as coconutStock
             FROM Products p
-            LEFT JOIN BranchStocks bs ON p.id = bs.productId
+            LEFT JOIN BranchStocks bs ON p.id = bs.productId AND bs.outletCode IN ('SD01', 'SD02')
             WHERE p.unit = 'Butir' AND p.isActive = 1
           ''');
     final coconutStock = (stockResult.first['coconutStock'] as num?)?.toInt() ?? 0;
@@ -953,6 +958,26 @@ class DatabaseHelper {
     return '$prefix${nextNum.toString().padLeft(3, '0')}';
   }
 
+  /// Tambah stok masuk ke Bank Stok Pusat (Owner - 'CENTER')
+  Future<void> addCentralStock({
+    required int productId,
+    required String productName,
+    required int quantity,
+    String? supplierName,
+    String? notes,
+  }) async {
+    await recordSupplierDelivery(
+      outletCode: 'CENTER',
+      productId: productId,
+      productName: productName,
+      quantity: quantity,
+      supplierName: supplierName ?? 'Supplier / Gudang Pusat',
+      notes: notes,
+    );
+  }
+
+  /// Kirim barang dari Bank Stok Pusat ('CENTER') ke Cabang ('SD01' / 'SD02').
+  /// Stok 'CENTER' otomatis terpotong saat surat jalan PENDING dibuat.
   Future<int> createStockTransfer({
     required String targetOutlet,
     required int productId,
@@ -960,19 +985,138 @@ class DatabaseHelper {
     required int sentQuantity,
     String? notes,
   }) async {
+    if (sentQuantity <= 0) {
+      throw const StockTransferException('Jumlah kirim harus lebih dari 0.');
+    }
     final db = await instance.database;
     final trfNumber = await generateTransferNumber();
 
-    return await db.insert('StockTransfers', {
-      'transferNumber': trfNumber,
-      'transferDate': DateTime.now().toIso8601String(),
-      'source': 'Gudang Pusat (Owner)',
-      'targetOutlet': targetOutlet,
-      'productId': productId,
-      'productName': productName,
-      'sentQuantity': sentQuantity,
-      'status': 'PENDING',
-      'notes': notes ?? 'Kiriman resmi Owner',
+    return await db.transaction((txn) async {
+      final centerRows = await txn.query(
+        'BranchStocks',
+        where: 'outletCode = ? AND productId = ?',
+        whereArgs: ['CENTER', productId],
+        limit: 1,
+      );
+      final availableCenter = centerRows.isNotEmpty
+          ? (centerRows.first['stock'] as num?)?.toInt() ?? 0
+          : 0;
+      if (availableCenter < sentQuantity) {
+        throw StockTransferException(
+          'Bank Stok Pusat tidak cukup ($productName sisa $availableCenter, mau kirim $sentQuantity). Silakan isi Bank Stok dulu.',
+        );
+      }
+
+      await _adjustBranchStock(txn, 'CENTER', productId, -sentQuantity);
+
+      return await txn.insert('StockTransfers', {
+        'transferNumber': trfNumber,
+        'transferDate': DateTime.now().toIso8601String(),
+        'source': 'Bank Stok Pusat (Owner)',
+        'targetOutlet': targetOutlet,
+        'productId': productId,
+        'productName': productName,
+        'sentQuantity': sentQuantity,
+        'status': 'PENDING',
+        'notes': notes ?? 'Kiriman resmi dari Bank Stok Owner',
+      });
+    });
+  }
+
+  /// Batalkan surat jalan PENDING dan kembalikan stok ke Bank Stok Pusat ('CENTER')
+  Future<void> cancelStockTransfer(int transferId) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      final maps = await txn.query(
+        'StockTransfers',
+        where: 'id = ?',
+        whereArgs: [transferId],
+        limit: 1,
+      );
+      if (maps.isEmpty) {
+        throw const StockTransferException('Surat jalan tidak ditemukan.');
+      }
+      final row = maps.first;
+      if (row['status'] != 'PENDING') {
+        throw const StockTransferException(
+          'Hanya kiriman berstatus PENDING yang bisa dibatalkan.',
+        );
+      }
+      final productId = (row['productId'] as num).toInt();
+      final sentQty = (row['sentQuantity'] as num).toInt();
+
+      await _adjustBranchStock(txn, 'CENTER', productId, sentQty);
+      await txn.update(
+        'StockTransfers',
+        {
+          'status': 'DIBATALKAN',
+          'discrepancyReason': 'Dibatalkan oleh Owner (dikembalikan ke Bank Stok)',
+        },
+        where: 'id = ?',
+        whereArgs: [transferId],
+      );
+    });
+  }
+
+  /// Ringkasan kontrol 3 posisi stok per produk: Pusat (CENTER), Di Jalan (PENDING), Cabang 1 (SD01), Cabang 2 (SD02)
+  Future<List<Map<String, dynamic>>> getStockControlOverview() async {
+    final db = await instance.database;
+    final prodRows = await db.query(
+      'Products',
+      where: 'isActive = 1',
+      orderBy: 'category ASC, name ASC',
+    );
+    final stockRows = await db.query('BranchStocks');
+    final pendingRows = await db.query(
+      'StockTransfers',
+      where: "status = 'PENDING'",
+    );
+
+    final Map<int, Map<String, int>> stockByProd = {};
+    for (final r in stockRows) {
+      final pid = (r['productId'] as num).toInt();
+      final code = r['outletCode'] as String? ?? 'SD01';
+      final qty = (r['stock'] as num?)?.toInt() ?? 0;
+      stockByProd.putIfAbsent(pid, () => {})[code] = qty;
+    }
+
+    final Map<int, Map<String, int>> pendingByProd = {};
+    for (final r in pendingRows) {
+      final pid = (r['productId'] as num).toInt();
+      final target = resolveOutletCode(r['targetOutlet']?.toString() ?? 'SD01');
+      final qty = (r['sentQuantity'] as num?)?.toInt() ?? 0;
+      final map = pendingByProd.putIfAbsent(pid, () => {});
+      map[target] = (map[target] ?? 0) + qty;
+    }
+
+    return prodRows.map((row) {
+      final prod = Product.fromMap(row);
+      final pid = prod.id ?? 0;
+      final stocks = stockByProd[pid] ?? const {};
+      final pendings = pendingByProd[pid] ?? const {};
+      return {
+        'product': prod,
+        'centerStock': stocks['CENTER'] ?? 0,
+        'sd01Stock': stocks['SD01'] ?? 0,
+        'sd02Stock': stocks['SD02'] ?? 0,
+        'pendingSd01': pendings['SD01'] ?? 0,
+        'pendingSd02': pendings['SD02'] ?? 0,
+      };
+    }).toList();
+  }
+
+  /// Reset semua stok di BranchStocks & Products ke 0 (Stock Opname / Mulai dari 0)
+  Future<void> resetAllStocks({bool includeCenter = false}) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.rawUpdate('UPDATE Products SET stock = 0');
+      if (includeCenter) {
+        await txn.rawUpdate('UPDATE BranchStocks SET stock = 0');
+      } else {
+        await txn.rawUpdate(
+          "UPDATE BranchStocks SET stock = 0 WHERE outletCode IN ('SD01', 'SD02')",
+        );
+      }
     });
   }
 

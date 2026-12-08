@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../constants/pin_codes.dart';
 import '../database/database_helper.dart';
 import '../models/product.dart';
 import '../models/transaction_model.dart';
@@ -34,6 +37,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   Map<String, dynamic> _branch1Summary = {};
   Map<String, dynamic> _branch2Summary = {};
   List<Product> _products = [];
+  List<Product> _centerProducts = [];
+  List<Map<String, dynamic>> _centralDeliveries = [];
+  List<Map<String, dynamic>> _stockControlOverview = [];
   List<Map<String, dynamic>> _transfers = [];
   List<TransactionModel> _transactions = [];
   List<Expense> _expenses = [];
@@ -70,7 +76,16 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
 
       final products =
           await db.getProducts(query: null, outletCode: _selectedBranch);
+      final centerProducts =
+          await db.getProducts(query: null, outletCode: 'CENTER');
+      final centralDeliveries =
+          await db.getSupplierDeliveries(outletCode: 'CENTER');
+      final stockOverview = await db.getStockControlOverview();
       final transfers = await db.getAllStockTransfers();
+
+      if (sync.isConfigured) {
+        unawaited(sync.pushBranchStocks('CENTER'));
+      }
 
       if (cloudData != null) {
         if (mounted) {
@@ -81,6 +96,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             _transactions = cloudData['transactions'] as List<TransactionModel>;
             _expenses = cloudData['expenses'] as List<Expense>;
             _products = products;
+            _centerProducts = centerProducts;
+            _centralDeliveries = centralDeliveries;
+            _stockControlOverview = stockOverview;
             _transfers = transfers;
             _isCloudLive = true;
             _pendingSyncCount = pending;
@@ -104,6 +122,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           _branch1Summary = b1;
           _branch2Summary = b2;
           _products = products;
+          _centerProducts = centerProducts;
+          _centralDeliveries = centralDeliveries;
+          _stockControlOverview = stockOverview;
           _transfers = transfers;
           _transactions = txs;
           _expenses = exps;
@@ -494,17 +515,23 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          _buildNavTab(0, Icons.analytics_outlined,
-                              'Ringkasan & Laba'),
+                          _buildNavTab(
+                              0, Icons.analytics_outlined, 'Ringkasan & Laba'),
                           const SizedBox(width: 8),
-                          _buildNavTab(1, Icons.local_shipping_outlined,
-                              'Kirim Kelapa'),
+                          _buildNavTab(
+                              1, Icons.local_shipping_outlined, 'Kirim Kelapa'),
                           const SizedBox(width: 8),
                           _buildNavTab(2, Icons.restaurant_menu_rounded,
                               'Kelola 21 Menu & Harga'),
                           const SizedBox(width: 8),
                           _buildNavTab(3, Icons.receipt_long_outlined,
                               'Audit Nota & Biaya'),
+                          const SizedBox(width: 8),
+                          _buildNavTab(
+                              4, Icons.warehouse_outlined, 'Bank Stok'),
+                          const SizedBox(width: 8),
+                          _buildNavTab(
+                              5, Icons.fact_check_outlined, 'Kontrol Stok'),
                         ],
                       ),
                     ),
@@ -590,13 +617,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   ),
                 ),
               ),
-              // Tombol placeholder saja (belum ada fungsinya)
-              _buildSidebarPlaceholderButton(
+              // Menu Gudang & Kontrol Aktif
+              _buildSidebarButton(
+                index: 4,
                 icon: Icons.warehouse_outlined,
                 label: 'Bank Stok',
                 closeDrawerOnTap: closeDrawerOnTap,
               ),
-              _buildSidebarPlaceholderButton(
+              _buildSidebarButton(
+                index: 5,
                 icon: Icons.fact_check_outlined,
                 label: 'Kontrol Stok',
                 closeDrawerOnTap: closeDrawerOnTap,
@@ -651,62 +680,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     );
   }
 
-  Widget _buildSidebarPlaceholderButton({
-    required IconData icon,
-    required String label,
-    required bool closeDrawerOnTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: InkWell(
-        onTap: () {
-          if (closeDrawerOnTap) Navigator.pop(context);
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF334155)),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 19, color: const Color(0xFFCBD5E1)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFFE2E8F0),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF334155),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  'Draft',
-                  style: TextStyle(
-                    color: Color(0xFF94A3B8),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildNavTab(int index, IconData icon, String label) {
     final active = _selectedTab == index;
     return InkWell(
@@ -745,6 +718,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         return _buildManageMenuTab();
       case 3:
         return _buildAuditTab();
+      case 4:
+        return _buildBankStockTab(isWide);
+      case 5:
+        return _buildStockControlTab(isWide);
       default:
         return _buildSummaryTab(isWide);
     }
@@ -1038,10 +1015,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // TAB 2: KIRIM KELAPA KE CABANG (OWNER ONLY)
+  // TAB 2: KIRIM KELAPA KE CABANG (DARI BANK STOK PUSAT)
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildStockTransferTab() {
-    final coconutProducts = _products.where((p) => p.unit == 'Butir').toList();
+    final coconutProducts =
+        _centerProducts.where((p) => p.unit == 'Butir').toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1077,61 +1055,127 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           ],
         ),
         const SizedBox(height: 14),
-        if (_transfers.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(16)),
-            child: const Center(
-                child: Text('Belum ada riwayat kiriman kelapa ke cabang.',
-                    style: TextStyle(color: Color(0xFF64748B)))),
-          )
-        else
-          ..._transfers.map((t) {
-            final status = t['status']?.toString() ?? 'PENDING';
-            final isPending = status == 'PENDING';
-            return Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: isPending
-                      ? const Color(0xFFFEF3C7)
-                      : const Color(0xFFDCFCE7),
-                  child: Icon(
-                    isPending
-                        ? Icons.hourglass_top_rounded
-                        : Icons.check_circle_rounded,
-                    color: isPending ? _amber : _emeraldDark,
-                  ),
-                ),
-                title: Text('${t['productName']} (${t['sentQuantity']} Butir)',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 13.5)),
-                subtitle: Text(
-                    '${t['targetOutlet']} • ${t['transferNumber']} • Status: $status',
-                    style: const TextStyle(fontSize: 11.5)),
-              ),
-            );
-          }),
+        ..._buildTransferHistoryWidgets(),
       ],
     );
   }
 
-  void _showSendStockDialog(List<Product> coconutProducts) {
-    Product selectedProd = coconutProducts.first;
+  List<Widget> _buildTransferHistoryWidgets() {
+    if (_transfers.isEmpty) {
+      return [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+              color: Colors.white, borderRadius: BorderRadius.circular(16)),
+          child: const Center(
+              child: Text('Belum ada riwayat kiriman dari Bank Stok ke cabang.',
+                  style: TextStyle(color: Color(0xFF64748B)))),
+        ),
+      ];
+    }
+
+    return _transfers.map((t) {
+      final id = (t['id'] as num?)?.toInt();
+      final status = t['status']?.toString() ?? 'PENDING';
+      final isPending = status == 'PENDING';
+      final isDiscrepancy = status == 'DITERIMA_SELISIH';
+      final isCancelled = status == 'DIBATALKAN';
+      final sentQty = (t['sentQuantity'] as num?)?.toInt() ?? 0;
+      final recQty = (t['receivedQuantity'] as num?)?.toInt();
+      final reason = t['discrepancyReason']?.toString() ?? '';
+
+      Color bgColor = const Color(0xFFDCFCE7);
+      Color fgColor = _emeraldDark;
+      IconData icon = Icons.check_circle_rounded;
+      if (isPending) {
+        bgColor = const Color(0xFFFEF3C7);
+        fgColor = _amber;
+        icon = Icons.hourglass_top_rounded;
+      } else if (isDiscrepancy) {
+        bgColor = const Color(0xFFFEE2E2);
+        fgColor = Colors.red.shade700;
+        icon = Icons.warning_amber_rounded;
+      } else if (isCancelled) {
+        bgColor = const Color(0xFFE2E8F0);
+        fgColor = const Color(0xFF64748B);
+        icon = Icons.cancel_outlined;
+      }
+
+      final detailQty = recQty != null
+          ? 'Kirim $sentQty • Terima $recQty'
+          : '$sentQty unit';
+
+      return Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: bgColor,
+            child: Icon(icon, color: fgColor),
+          ),
+          title: Text('${t['productName']} ($detailQty)',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+          subtitle: Text(
+            '${t['targetOutlet']} • ${t['transferNumber']} • $status'
+            '${reason.isNotEmpty ? '\nCatatan: $reason' : ''}',
+            style: const TextStyle(fontSize: 11.5),
+          ),
+          trailing: isPending && id != null
+              ? TextButton(
+                  onPressed: () => _confirmCancelTransfer(id),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.red.shade700),
+                  child: const Text('Batalkan',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                )
+              : null,
+        ),
+      );
+    }).toList();
+  }
+
+  Future<void> _confirmCancelTransfer(int transferId) async {
+    try {
+      await DatabaseHelper.instance.cancelStockTransfer(transferId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:
+                Text('Surat jalan dibatalkan, stok dikembalikan ke Bank Stok.'),
+            backgroundColor: _emeraldDark,
+          ),
+        );
+      }
+      await _loadOwnerData();
+    } on StockTransferException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+        );
+      }
+    }
+  }
+
+  void _showSendStockDialog(List<Product> products,
+      {String title = 'Kirim Stok dari Bank Stok'}) {
+    if (products.isEmpty) return;
+    Product selectedProd = products.first;
     String selectedOutlet = 'Cabang 1 - Alun-Alun';
-    final qtyCtrl = TextEditingController(text: '30');
+    final qtyCtrl = TextEditingController(text: '10');
     final noteCtrl = TextEditingController();
+    String? errMsg;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Kirim Stok Kelapa ke Cabang',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(title,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1155,23 +1199,36 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<Product>(
                   value: selectedProd,
+                  isExpanded: true,
                   decoration: const InputDecoration(
-                      labelText: 'Jenis Kelapa', border: OutlineInputBorder()),
-                  items: coconutProducts
-                      .map((p) =>
-                          DropdownMenuItem(value: p, child: Text(p.name)))
+                      labelText: 'Pilih Produk (Sisa Bank Stok)',
+                      border: OutlineInputBorder()),
+                  items: products
+                      .map((p) => DropdownMenuItem(
+                            value: p,
+                            child: Text(
+                              '${p.name} (Pusat: ${p.stock} ${p.unit})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
                       .toList(),
                   onChanged: (v) {
-                    if (v != null) setDlg(() => selectedProd = v);
+                    if (v != null) {
+                      setDlg(() {
+                        selectedProd = v;
+                        errMsg = null;
+                      });
+                    }
                   },
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: qtyCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                      labelText: 'Jumlah Kirim (Butir)',
-                      border: OutlineInputBorder()),
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                      labelText: 'Jumlah Kirim (${selectedProd.unit})',
+                      border: const OutlineInputBorder()),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -1180,6 +1237,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       labelText: 'Catatan (Opsional)',
                       border: OutlineInputBorder()),
                 ),
+                if (errMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(errMsg!,
+                      style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700)),
+                ],
               ],
             ),
           ),
@@ -1190,18 +1255,25 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             ElevatedButton(
               onPressed: () async {
                 final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
-                if (qty <= 0 || selectedProd.id == null) return;
-                await DatabaseHelper.instance.createStockTransfer(
-                  targetOutlet: selectedOutlet,
-                  productId: selectedProd.id!,
-                  productName: selectedProd.name,
-                  sentQuantity: qty,
-                  notes: noteCtrl.text.trim().isEmpty
-                      ? null
-                      : noteCtrl.text.trim(),
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-                _loadOwnerData();
+                if (qty <= 0 || selectedProd.id == null) {
+                  setDlg(() => errMsg = 'Jumlah kirim harus lebih dari 0.');
+                  return;
+                }
+                try {
+                  await DatabaseHelper.instance.createStockTransfer(
+                    targetOutlet: selectedOutlet,
+                    productId: selectedProd.id!,
+                    productName: selectedProd.name,
+                    sentQuantity: qty,
+                    notes: noteCtrl.text.trim().isEmpty
+                        ? null
+                        : noteCtrl.text.trim(),
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _loadOwnerData();
+                } on StockTransferException catch (e) {
+                  setDlg(() => errMsg = e.message);
+                }
               },
               style: ElevatedButton.styleFrom(
                   backgroundColor: _emeraldDark, foregroundColor: Colors.white),
@@ -1211,6 +1283,548 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ),
       ),
     );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // TAB 5 (INDEX 4): BANK STOK PUSAT OWNER (CENTER)
+  // ══════════════════════════════════════════════════════════════════════════
+  Widget _buildBankStockTab(bool isWide) {
+    final totalCenterStock =
+        _centerProducts.fold<int>(0, (s, p) => s + p.stock);
+    final pendingQty = _transfers
+        .where((t) => t['status'] == 'PENDING')
+        .fold<int>(0, (s, t) => s + ((t['sentQuantity'] as num?)?.toInt() ?? 0));
+    final sortedCenter = List<Product>.from(_centerProducts)
+      ..sort((a, b) => b.stock.compareTo(a.stock));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Bank Stok Pusat (Gudang Owner)',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _centerProducts.isEmpty
+                      ? null
+                      : _showAddCentralStockDialog,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.add_box_outlined, size: 18),
+                  label: const Text('Isi Bank Stok',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                ElevatedButton.icon(
+                  onPressed: _centerProducts.isEmpty
+                      ? null
+                      : () => _showSendStockDialog(_centerProducts,
+                          title: 'Kirim dari Bank Stok ke Cabang'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _emeraldDark,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                  label: const Text('Kirim ke Cabang',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (ctx, box) {
+            final cols = box.maxWidth >= 700 ? 3 : (box.maxWidth >= 320 ? 2 : 1);
+            return GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 108,
+              ),
+              children: [
+                _metricCard('Total Bank Stok Pusat', '$totalCenterStock Unit',
+                    'Siap dikirim ke cabang', Icons.warehouse_outlined, const Color(0xFF2563EB)),
+                _metricCard('Sedang Di Jalan', '$pendingQty Unit',
+                    'Menunggu terima kasir', Icons.local_shipping_outlined, _amber),
+                _metricCard('Barang Masuk Pusat', '${_centralDeliveries.length} Catatan',
+                    'Dari supplier', Icons.inventory_2_outlined, _emeraldDark),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Isi Bank Stok Saat Ini (CENTER)',
+          style: TextStyle(
+              fontSize: 14.5, fontWeight: FontWeight.w800, color: _navyDark),
+        ),
+        const SizedBox(height: 8),
+        ...sortedCenter.map((p) {
+          final empty = p.stock <= 0;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: ListTile(
+              dense: true,
+              leading: CircleAvatar(
+                backgroundColor:
+                    empty ? const Color(0xFFF1F5F9) : const Color(0xFFDBEAFE),
+                child: Icon(
+                  p.unit == 'Butir' ? Icons.eco_outlined : Icons.inventory_2_outlined,
+                  size: 18,
+                  color: empty ? const Color(0xFF94A3B8) : const Color(0xFF2563EB),
+                ),
+              ),
+              title: Text(p.name,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 13)),
+              subtitle: Text(p.category,
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              trailing: Text(
+                '${p.stock} ${p.unit}',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w900,
+                  color: empty ? const Color(0xFF94A3B8) : const Color(0xFF2563EB),
+                ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        const Text(
+          'Riwayat Stok Masuk Bank Stok',
+          style: TextStyle(
+              fontSize: 14.5, fontWeight: FontWeight.w800, color: _navyDark),
+        ),
+        const SizedBox(height: 8),
+        if (_centralDeliveries.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text('Belum ada catatan stok masuk ke Bank Stok Pusat.'),
+            ),
+          )
+        else
+          ..._centralDeliveries.take(15).map((d) => Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.add_circle_outline_rounded,
+                      color: Color(0xFF2563EB)),
+                  title: Text('${d['productName']} (+${d['quantity']})',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13)),
+                  subtitle: Text(
+                      '${d['supplierName'] ?? 'Supplier'} • ${d['notes'] ?? '-'}',
+                      style: const TextStyle(fontSize: 11.5)),
+                ),
+              )),
+      ],
+    );
+  }
+
+  void _showAddCentralStockDialog() {
+    if (_centerProducts.isEmpty) return;
+    Product selectedProd = _centerProducts.first;
+    final qtyCtrl = TextEditingController(text: '50');
+    final supplierCtrl = TextEditingController(text: 'Supplier Kelapa Madiun');
+    final noteCtrl = TextEditingController();
+    String? err;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('Isi Bank Stok Pusat',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<Product>(
+                  value: selectedProd,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                      labelText: 'Pilih Produk', border: OutlineInputBorder()),
+                  items: _centerProducts
+                      .map((p) => DropdownMenuItem(
+                            value: p,
+                            child: Text('${p.name} (Pusat: ${p.stock} ${p.unit})',
+                                overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => selectedProd = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: qtyCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                      labelText: 'Jumlah Masuk (${selectedProd.unit})',
+                      border: const OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: supplierCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Sumber / Nama Supplier',
+                      border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Catatan (Opsional)',
+                      border: OutlineInputBorder()),
+                ),
+                if (err != null) ...[
+                  const SizedBox(height: 8),
+                  Text(err!,
+                      style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () async {
+                final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+                if (qty <= 0 || selectedProd.id == null) {
+                  setDlg(() => err = 'Jumlah masuk harus lebih dari 0.');
+                  return;
+                }
+                await DatabaseHelper.instance.addCentralStock(
+                  productId: selectedProd.id!,
+                  productName: selectedProd.name,
+                  quantity: qty,
+                  supplierName: supplierCtrl.text.trim().isEmpty
+                      ? 'Supplier'
+                      : supplierCtrl.text.trim(),
+                  notes: noteCtrl.text.trim().isEmpty
+                      ? null
+                      : noteCtrl.text.trim(),
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          'Bank Stok ${selectedProd.name} bertambah +$qty ${selectedProd.unit}.'),
+                      backgroundColor: _emeraldDark,
+                    ),
+                  );
+                }
+                _loadOwnerData();
+              },
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white),
+              child: const Text('Simpan ke Bank Stok'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // TAB 6 (INDEX 5): KONTROL STOK (PUSAT | DI JALAN | CABANG 1 | CABANG 2 + RESET)
+  // ══════════════════════════════════════════════════════════════════════════
+  Widget _buildStockControlTab(bool isWide) {
+    int minusCount = 0;
+    int zeroCount = 0;
+    int pendingCount = 0;
+    for (final row in _stockControlOverview) {
+      final sd1 = row['sd01Stock'] as int? ?? 0;
+      final sd2 = row['sd02Stock'] as int? ?? 0;
+      final p1 = row['pendingSd01'] as int? ?? 0;
+      final p2 = row['pendingSd02'] as int? ?? 0;
+      if (sd1 < 0 || sd2 < 0) minusCount++;
+      if (sd1 == 0 || sd2 == 0) zeroCount++;
+      pendingCount += p1 + p2;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Kontrol Posisi Stok (Pusat & 2 Cabang)',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+            ),
+            ElevatedButton.icon(
+              onPressed: _showResetAllStocksDialog,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: const Text('Reset Semua Stok ke 0',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (ctx, box) {
+            final cols = box.maxWidth >= 700 ? 3 : (box.maxWidth >= 320 ? 2 : 1);
+            return GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 108,
+              ),
+              children: [
+                _metricCard('Stok Minus di Cabang', '$minusCount Produk',
+                    'Butuh kirim / opname', Icons.warning_amber_rounded, Colors.red.shade700),
+                _metricCard('Stok Kosong (0)', '$zeroCount Produk',
+                    'Salah satu / kedua cabang 0', Icons.inventory_outlined, _amber),
+                _metricCard('Total Di Jalan', '$pendingCount Unit',
+                    'Belum diterima kasir', Icons.local_shipping_outlined, const Color(0xFF2563EB)),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        ..._stockControlOverview.map((row) {
+          final prod = row['product'] as Product;
+          final center = row['centerStock'] as int? ?? 0;
+          final sd1 = row['sd01Stock'] as int? ?? 0;
+          final sd2 = row['sd02Stock'] as int? ?? 0;
+          final p1 = row['pendingSd01'] as int? ?? 0;
+          final p2 = row['pendingSd02'] as int? ?? 0;
+          final hasMinus = sd1 < 0 || sd2 < 0;
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: hasMinus
+                    ? Colors.red.shade300
+                    : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${prod.name} (${prod.unit})',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: _navyDark),
+                        ),
+                      ),
+                      if (hasMinus)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEE2E2),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'PERLU CEK MINUS',
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.red.shade700),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _stockBadge('Bank Pusat', '$center', const Color(0xFF2563EB)),
+                      _stockBadge('Di Jalan', '${p1 + p2}', _amber),
+                      _stockBadge('Cabang 1 (SD01)', '$sd1',
+                          sd1 < 0 ? Colors.red.shade700 : _emeraldDark),
+                      _stockBadge('Cabang 2 (SD02)', '$sd2',
+                          sd2 < 0 ? Colors.red.shade700 : _emeraldDark),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _stockBadge(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF475569))),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w900, color: color)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showResetAllStocksDialog() async {
+    final pinCtrl = TextEditingController();
+    bool includeCenter = false;
+    String? err;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('Reset Semua Stok ke 0?',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Stok Cabang 1 (SD01) dan Cabang 2 (SD02) untuk 21 menu akan dikembalikan ke 0. Riwayat nota & omzet tetap aman.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                value: includeCenter,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ikut reset Bank Stok Pusat (CENTER)',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                onChanged: (v) => setDlg(() => includeCenter = v ?? false),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: pinCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                decoration: const InputDecoration(
+                    labelText: 'Masukkan PIN Owner',
+                    border: OutlineInputBorder()),
+              ),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!,
+                    style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () {
+                if (pinCtrl.text != ownerPinCode) {
+                  setDlg(() => err = 'PIN Owner salah.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade700,
+                  foregroundColor: Colors.white),
+              child: const Text('Reset ke 0'),
+            ),
+          ],
+        ),
+      ),
+    );
+    pinCtrl.dispose();
+
+    if (confirmed == true) {
+      await DatabaseHelper.instance.resetAllStocks(includeCenter: includeCenter);
+      if (SupabaseSyncService.instance.isConfigured) {
+        unawaited(SupabaseSyncService.instance.pushBranchStocks('SD01'));
+        unawaited(SupabaseSyncService.instance.pushBranchStocks('SD02'));
+        if (includeCenter) {
+          unawaited(SupabaseSyncService.instance.pushBranchStocks('CENTER'));
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(includeCenter
+                ? 'Semua stok cabang & Bank Stok Pusat berhasil di-reset ke 0.'
+                : 'Semua stok Cabang 1 & Cabang 2 berhasil di-reset ke 0.'),
+            backgroundColor: _emeraldDark,
+          ),
+        );
+      }
+      await _loadOwnerData();
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════

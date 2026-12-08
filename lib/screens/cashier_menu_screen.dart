@@ -234,39 +234,132 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                                 style: const TextStyle(fontSize: 11.5, color: _textMuted),
                               ),
                               const SizedBox(height: 10),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton.icon(
-                                  onPressed: () async {
-                                    await DatabaseHelper.instance.confirmStockTransfer(
-                                      transferId: id,
-                                      productId: productId,
-                                      receivedQuantity: sentQty,
-                                      receivedBy: 'Kasir ${widget.branchName}',
-                                    );
-                                    await _loadLiveStats();
-                                    setDlg(() {});
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Stok $productName +$sentQty butir masuk ke ${widget.branchName}!'),
-                                          backgroundColor: _primaryDark,
-                                          behavior: SnackBarBehavior.floating,
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () async {
+                                        await DatabaseHelper.instance.confirmStockTransfer(
+                                          transferId: id,
+                                          productId: productId,
+                                          receivedQuantity: sentQty,
+                                          receivedBy: 'Kasir ${widget.branchName}',
+                                        );
+                                        await _loadLiveStats();
+                                        setDlg(() {});
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Stok $productName +$sentQty masuk ke ${widget.branchName}!'),
+                                              backgroundColor: _primaryDark,
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                        if (_pendingTransfers.isEmpty && ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                        }
+                                      },
+                                      icon: const Icon(Icons.check_circle_rounded, size: 17),
+                                      label: Text('Terima $sentQty'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: _primaryDark,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton(
+                                    onPressed: () async {
+                                      final receivedCtrl = TextEditingController(text: sentQty.toString());
+                                      final reasonCtrl = TextEditingController();
+                                      String? err;
+                                      final res = await showDialog<(int, String)?>(
+                                        context: ctx,
+                                        builder: (dCtx) => StatefulBuilder(
+                                          builder: (dCtx, setInner) => AlertDialog(
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                            title: Text('Hitung Fisik $productName', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                                            content: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text('Jumlah dikirim Owner: $sentQty', style: const TextStyle(fontSize: 12, color: _textMuted)),
+                                                const SizedBox(height: 10),
+                                                TextField(
+                                                  controller: receivedCtrl,
+                                                  keyboardType: TextInputType.number,
+                                                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                                  decoration: const InputDecoration(labelText: 'Jumlah Fisik Diterima', border: OutlineInputBorder()),
+                                                ),
+                                                const SizedBox(height: 10),
+                                                TextField(
+                                                  controller: reasonCtrl,
+                                                  decoration: const InputDecoration(labelText: 'Alasan jika selisih (wajib jika beda)', border: OutlineInputBorder()),
+                                                ),
+                                                if (err != null) ...[
+                                                  const SizedBox(height: 8),
+                                                  Text(err!, style: TextStyle(color: Colors.red.shade700, fontSize: 12, fontWeight: FontWeight.w700)),
+                                                ],
+                                              ],
+                                            ),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Batal')),
+                                              ElevatedButton(
+                                                onPressed: () {
+                                                  final qty = int.tryParse(receivedCtrl.text.trim()) ?? -1;
+                                                  final reason = reasonCtrl.text.trim();
+                                                  if (qty < 0) {
+                                                    setInner(() => err = 'Jumlah fisik tidak valid.');
+                                                    return;
+                                                  }
+                                                  if (qty != sentQty && reason.isEmpty) {
+                                                    setInner(() => err = 'Isi alasan karena jumlah berbeda ($qty != $sentQty).');
+                                                    return;
+                                                  }
+                                                  Navigator.pop(dCtx, (qty, reason));
+                                                },
+                                                style: ElevatedButton.styleFrom(backgroundColor: _primaryDark, foregroundColor: Colors.white),
+                                                child: const Text('Simpan Terima'),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       );
-                                    }
-                                    if (_pendingTransfers.isEmpty && ctx.mounted) {
-                                      Navigator.pop(ctx);
-                                    }
-                                  },
-                                  icon: const Icon(Icons.check_circle_rounded, size: 17),
-                                  label: Text('Terima $sentQty Butir'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _primaryDark,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      receivedCtrl.dispose();
+                                      reasonCtrl.dispose();
+                                      if (res != null) {
+                                        await DatabaseHelper.instance.confirmStockTransfer(
+                                          transferId: id,
+                                          productId: productId,
+                                          receivedQuantity: res.$1,
+                                          receivedBy: 'Kasir ${widget.branchName}',
+                                          discrepancyReason: res.$2.isEmpty ? null : res.$2,
+                                        );
+                                        await _loadLiveStats();
+                                        setDlg(() {});
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Stok $productName +${res.$1} masuk ke ${widget.branchName}!'),
+                                              backgroundColor: _primaryDark,
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                        if (_pendingTransfers.isEmpty && ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                        }
+                                      }
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFFB45309),
+                                      side: const BorderSide(color: Color(0xFFF59E0B)),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                    child: const Text('Selisih', style: TextStyle(fontWeight: FontWeight.w700)),
                                   ),
-                                ),
+                                ],
                               ),
                             ],
                           ),

@@ -6,3 +6,12 @@ class TransactionVoidException implements Exception {
   @override
   String toString() => message;
 }
+
+class StockTransferException implements Exception {
+  final String message;
+
+  const StockTransferException(this.message);
+
+  @override
+  String toString() => message;
+}
