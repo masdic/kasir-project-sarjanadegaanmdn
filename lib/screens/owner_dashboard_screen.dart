@@ -388,11 +388,28 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
 
     return Scaffold(
       backgroundColor: _bgCanvas,
+      drawer: isWide
+          ? null
+          : Drawer(
+              backgroundColor: _navyDark,
+              child: SafeArea(
+                child: _buildOwnerSidebar(closeDrawerOnTap: true),
+              ),
+            ),
       appBar: AppBar(
         backgroundColor: _navyDark,
         foregroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
+        leading: isWide
+            ? null
+            : Builder(
+                builder: (ctx) => IconButton(
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  icon: const Icon(Icons.menu_rounded),
+                  tooltip: 'Buka Menu Sidebar',
+                ),
+              ),
         title: Row(
           children: [
             Container(
@@ -456,44 +473,236 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: Row(
         children: [
-          // Tab Navigasi Owner (4 Pilar Kontrol)
-          Container(
-            color: _navyCard,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildNavTab(0, Icons.analytics_outlined, 'Ringkasan & Laba'),
-                  const SizedBox(width: 8),
-                  _buildNavTab(
-                      1, Icons.local_shipping_outlined, 'Kirim Kelapa'),
-                  const SizedBox(width: 8),
-                  _buildNavTab(2, Icons.restaurant_menu_rounded,
-                      'Kelola 21 Menu & Harga'),
-                  const SizedBox(width: 8),
-                  _buildNavTab(
-                      3, Icons.receipt_long_outlined, 'Audit Nota & Biaya'),
-                ],
-              ),
+          if (isWide)
+            Container(
+              width: 245,
+              color: _navyDark,
+              child: _buildOwnerSidebar(closeDrawerOnTap: false),
             ),
-          ),
           Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: _emeraldDark))
-                : RefreshIndicator(
-                    onRefresh: _loadOwnerData,
+            child: Column(
+              children: [
+                if (!isWide)
+                  // Tab Navigasi Cepat Mobile (Sidebar tetap bisa dibuka via tombol menu)
+                  Container(
+                    color: _navyCard,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
                     child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.all(isWide ? 24 : 16),
-                      child: _buildSelectedBody(isWide),
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildNavTab(0, Icons.analytics_outlined,
+                              'Ringkasan & Laba'),
+                          const SizedBox(width: 8),
+                          _buildNavTab(1, Icons.local_shipping_outlined,
+                              'Kirim Kelapa'),
+                          const SizedBox(width: 8),
+                          _buildNavTab(2, Icons.restaurant_menu_rounded,
+                              'Kelola 21 Menu & Harga'),
+                          const SizedBox(width: 8),
+                          _buildNavTab(3, Icons.receipt_long_outlined,
+                              'Audit Nota & Biaya'),
+                        ],
+                      ),
                     ),
                   ),
+                Expanded(
+                  child: _isLoading
+                      ? const Center(
+                          child: CircularProgressIndicator(color: _emeraldDark))
+                      : RefreshIndicator(
+                          onRefresh: _loadOwnerData,
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.all(isWide ? 24 : 16),
+                            child: _buildSelectedBody(isWide),
+                          ),
+                        ),
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOwnerSidebar({required bool closeDrawerOnTap}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 10),
+          child: Text(
+            'MENU UTAMA OWNER',
+            style: TextStyle(
+              color: Color(0xFF94A3B8),
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.9,
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              _buildSidebarButton(
+                index: 0,
+                icon: Icons.analytics_outlined,
+                label: 'Ringkasan & Laba',
+                closeDrawerOnTap: closeDrawerOnTap,
+              ),
+              _buildSidebarButton(
+                index: 1,
+                icon: Icons.local_shipping_outlined,
+                label: 'Kirim Kelapa',
+                closeDrawerOnTap: closeDrawerOnTap,
+              ),
+              _buildSidebarButton(
+                index: 2,
+                icon: Icons.restaurant_menu_rounded,
+                label: 'Kelola 21 Menu & Harga',
+                closeDrawerOnTap: closeDrawerOnTap,
+              ),
+              _buildSidebarButton(
+                index: 3,
+                icon: Icons.receipt_long_outlined,
+                label: 'Audit Nota & Biaya',
+                closeDrawerOnTap: closeDrawerOnTap,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                child: Divider(color: Color(0xFF334155), height: 1),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+                child: Text(
+                  'GUDANG & KONTROL',
+                  style: TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                  ),
+                ),
+              ),
+              // Tombol placeholder saja (belum ada fungsinya)
+              _buildSidebarPlaceholderButton(
+                icon: Icons.warehouse_outlined,
+                label: 'Bank Stok',
+                closeDrawerOnTap: closeDrawerOnTap,
+              ),
+              _buildSidebarPlaceholderButton(
+                icon: Icons.fact_check_outlined,
+                label: 'Kontrol Stok',
+                closeDrawerOnTap: closeDrawerOnTap,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSidebarButton({
+    required int index,
+    required IconData icon,
+    required String label,
+    required bool closeDrawerOnTap,
+  }) {
+    final active = _selectedTab == index;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: () {
+          setState(() => _selectedTab = index);
+          if (closeDrawerOnTap) Navigator.pop(context);
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: active ? _emeraldDark : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebarPlaceholderButton({
+    required IconData icon,
+    required String label,
+    required bool closeDrawerOnTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: () {
+          if (closeDrawerOnTap) Navigator.pop(context);
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF334155)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: const Color(0xFFCBD5E1)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: Color(0xFFE2E8F0),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF334155),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Draft',
+                  style: TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -605,7 +814,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         // Grid Metrik Keuangan (Responsif HP, Tablet, Desktop)
         LayoutBuilder(
           builder: (ctx, box) {
-            final cols = box.maxWidth >= 820 ? 3 : (box.maxWidth >= 320 ? 2 : 1);
+            final cols =
+                box.maxWidth >= 820 ? 3 : (box.maxWidth >= 320 ? 2 : 1);
             return GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -616,31 +826,31 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 mainAxisExtent: 112,
               ),
               children: [
-            _metricCard('Total Omzet ($txCount Nota)', _rp(totalRev),
-                'Tunai + QRIS', Icons.payments_outlined, _emeraldDark),
-            _metricCard(
-                'Laba Kotor (Margin)',
-                _rp(grossProfit),
-                'Omzet − Harga Modal',
-                Icons.trending_up_rounded,
-                const Color(0xFF2563EB)),
-            _metricCard(
-                'Wajib Setor Kasir',
-                _rp(depositCash),
-                'Modal + Tunai − Biaya',
-                Icons.account_balance_wallet_outlined,
-                _amber),
-            _metricCard('Omzet Tunai', _rp(cashRev), 'Masuk Laci Kasir',
-                Icons.money_rounded, _emeraldDark),
-            _metricCard('Omzet QRIS', _rp(qrisRev), 'Langsung Rekening',
-                Icons.qr_code_2_rounded, const Color(0xFF7C3AED)),
-            _metricCard(
-                'Sisa Stok Kelapa',
-                '$coconutStock Butir',
-                'Siap Jual & Racik',
-                Icons.eco_outlined,
-                const Color(0xFF0D9488)),
-          ],
+                _metricCard('Total Omzet ($txCount Nota)', _rp(totalRev),
+                    'Tunai + QRIS', Icons.payments_outlined, _emeraldDark),
+                _metricCard(
+                    'Laba Kotor (Margin)',
+                    _rp(grossProfit),
+                    'Omzet − Harga Modal',
+                    Icons.trending_up_rounded,
+                    const Color(0xFF2563EB)),
+                _metricCard(
+                    'Wajib Setor Kasir',
+                    _rp(depositCash),
+                    'Modal + Tunai − Biaya',
+                    Icons.account_balance_wallet_outlined,
+                    _amber),
+                _metricCard('Omzet Tunai', _rp(cashRev), 'Masuk Laci Kasir',
+                    Icons.money_rounded, _emeraldDark),
+                _metricCard('Omzet QRIS', _rp(qrisRev), 'Langsung Rekening',
+                    Icons.qr_code_2_rounded, const Color(0xFF7C3AED)),
+                _metricCard(
+                    'Sisa Stok Kelapa',
+                    '$coconutStock Butir',
+                    'Siap Jual & Racik',
+                    Icons.eco_outlined,
+                    const Color(0xFF0D9488)),
+              ],
             );
           },
         ),
@@ -843,7 +1053,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               child: Text(
                 'Distribusi Stok Kelapa ke Cabang',
                 style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _navyDark),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
