@@ -401,7 +401,10 @@ class DatabaseHelper {
           (p) => p.id == it.productId,
           orElse: () => Product(productCode: '', name: '', category: '', price: 0, costPrice: 0),
         );
-        totalCogs += it.quantity * prod.costPrice;
+        final costAtSale = it.costPriceAtSale > 0
+            ? it.costPriceAtSale
+            : prod.costPrice;
+        totalCogs += it.quantity * costAtSale;
       }
     }
 

@@ -4,6 +4,7 @@ class TransactionItem {
   final int productId;
   final String productName;
   final int priceAtSale;
+  final int costPriceAtSale;
   final int quantity;
   final int subtotal;
 
@@ -13,6 +14,7 @@ class TransactionItem {
     required this.productId,
     required this.productName,
     required this.priceAtSale,
+    this.costPriceAtSale = 0,
     required this.quantity,
     required this.subtotal,
   });
@@ -24,6 +26,7 @@ class TransactionItem {
       'productId': productId,
       'productName': productName,
       'priceAtSale': priceAtSale,
+      'costPrice': costPriceAtSale,
       'quantity': quantity,
       'subtotal': subtotal,
     };
@@ -36,6 +39,7 @@ class TransactionItem {
       productId: map['productId'] as int? ?? 0,
       productName: map['productName'] as String? ?? '',
       priceAtSale: (map['priceAtSale'] as num?)?.toInt() ?? 0,
+      costPriceAtSale: (map['costPrice'] as num?)?.toInt() ?? 0,
       quantity: (map['quantity'] as num?)?.toInt() ?? 0,
       subtotal: (map['subtotal'] as num?)?.toInt() ?? 0,
     );

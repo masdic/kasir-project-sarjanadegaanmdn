@@ -1473,7 +1473,7 @@ class _CashierPosScreenState extends State<CashierPosScreen> {
                         ],
                       ),
                     );
-                  }).toList(),
+                  }),
 
                   const SizedBox(height: 8),
                   const Divider(color: Color(0xFFE2E8F0), thickness: 1),
@@ -1638,6 +1638,7 @@ class _PaymentModalSheetState extends State<_PaymentModalSheet> {
             productId: product.id ?? productId,
             productName: product.name,
             priceAtSale: product.price,
+            costPriceAtSale: product.costPrice,
             quantity: qty,
             subtotal: product.price * qty,
           ));
@@ -2028,7 +2029,7 @@ class _PaymentModalSheetState extends State<_PaymentModalSheet> {
                       : Text(
                           isKurang
                               ? 'UANG BELUM CUKUP'
-                              : 'PROSES & SELESAIKAN (${_paymentMethod})',
+                              : 'PROSES & SELESAIKAN ($_paymentMethod)',
                           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 0.3),
                         ),
                 ),
@@ -2522,7 +2523,7 @@ class _CashierVerifyTransferSheetState extends State<_CashierVerifyTransferSheet
                       ],
                     ),
                   );
-                }).toList(),
+                }),
               ],
             ],
           ),

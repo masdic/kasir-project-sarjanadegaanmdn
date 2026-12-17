@@ -159,6 +159,9 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE Transactions ADD COLUMN voidedBy TEXT');
     } catch (_) {}
     try {
+      await db.execute('ALTER TABLE TransactionItems ADD COLUMN costPrice INTEGER DEFAULT 0');
+    } catch (_) {}
+    try {
       await db.execute('ALTER TABLE Expenses ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0');
     } catch (_) {}
 
@@ -252,6 +255,7 @@ class DatabaseHelper {
         productId INTEGER NOT NULL,
         productName TEXT NOT NULL,
         priceAtSale INTEGER NOT NULL,
+        costPrice INTEGER DEFAULT 0,
         quantity INTEGER NOT NULL,
         subtotal INTEGER NOT NULL,
         FOREIGN KEY (transactionId) REFERENCES Transactions (id) ON DELETE CASCADE,
@@ -866,7 +870,10 @@ class DatabaseHelper {
 
     // Hitung total HPP (Cost of Goods Sold) dari item terjual hari ini
     final cogsResult = await db.rawQuery('''
-      SELECT SUM(ti.quantity * COALESCE(p.costPrice, 0)) as totalCogs
+      SELECT SUM(ti.quantity * CASE
+        WHEN COALESCE(ti.costPrice, 0) > 0 THEN ti.costPrice
+        ELSE COALESCE(p.costPrice, 0)
+      END) as totalCogs
       FROM TransactionItems ti
       INNER JOIN Transactions t ON ti.transactionId = t.id
       LEFT JOIN Products p ON ti.productId = p.id
@@ -1196,7 +1203,11 @@ class DatabaseHelper {
     for (final tx in txRows) {
       final txId = tx['id'] as int;
       final itemRows = await db.rawQuery('''
-        SELECT ti.*, COALESCE(p.productCode, '') as productCode, COALESCE(p.costPrice, 0) as costPrice
+        SELECT ti.*, COALESCE(p.productCode, '') as productCode,
+               CASE
+                 WHEN COALESCE(ti.costPrice, 0) > 0 THEN ti.costPrice
+                 ELSE COALESCE(p.costPrice, 0)
+               END as costPrice
         FROM TransactionItems ti
         LEFT JOIN Products p ON ti.productId = p.id
         WHERE ti.transactionId = ?

@@ -326,9 +326,9 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
                 borderRadius: BorderRadius.circular(12.0),
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
-              child: Column(
+              child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'SUPERVISOR / OWNER:',
                     style: TextStyle(
@@ -378,15 +378,17 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isShortViewport = MediaQuery.sizeOf(context).height < 720;
+
     return Scaffold(
       backgroundColor: const Color(0xFFE2F5E6),
       body: Center(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 20.0,
+              vertical: isShortViewport ? 8.0 : 20.0,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 410.0),
@@ -425,29 +427,29 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // 1. Header Visual Buah Kelapa Muda (Persis Foto Referensi Atas)
-                      _buildFreshCoconutHeader(),
+                      _buildFreshCoconutHeader(isCompact: isShortViewport),
 
                       // 2. Konten Login Form dengan Komponen Rounded Pill
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(
+                        padding: EdgeInsets.fromLTRB(
                           24.0,
                           0.0,
                           24.0,
-                          24.0,
+                          isShortViewport ? 14.0 : 24.0,
                         ),
                         child: Column(
                           children: [
                             // Jam Realtime
                             _buildRealtimeClockChip(),
-                            const SizedBox(height: 14.0),
+                            SizedBox(height: isShortViewport ? 8.0 : 14.0),
 
                             // Field 1: Pill Selektor Cabang (Cabang 1, Cabang 2, Owner)
                             _buildPillBranchSelector(),
-                            const SizedBox(height: 12.0),
+                            SizedBox(height: isShortViewport ? 8.0 : 12.0),
 
                             // Field 2: Pill Input PIN Kasir (Mirip input Password di referensi)
                             _buildPillPinInputDisplay(),
-                            const SizedBox(height: 8.0),
+                            SizedBox(height: isShortViewport ? 4.0 : 8.0),
 
                             // Tautan Lupa PIN (Sebelah Kanan, persis referensi)
                             Align(
@@ -471,7 +473,7 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 10.0),
+                            SizedBox(height: isShortViewport ? 6.0 : 10.0),
 
                             // Area Pesan Validasi / Error
                             if (_errorMessage != null) ...[
@@ -498,24 +500,26 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10.0),
+                              SizedBox(height: isShortViewport ? 6.0 : 10.0),
                             ],
 
                             // 3. Tombol Utama Login Khas (Juicy Green Rounded Pill)
                             _buildJuicyLoginPillButton(),
-                            const SizedBox(height: 16.0),
+                            SizedBox(height: isShortViewport ? 10.0 : 16.0),
 
                             // 4. Keypad Numerik Kasir Tactile
-                            _buildTactileKeypadSection(),
-                            const SizedBox(height: 18.0),
+                            _buildTactileKeypadSection(
+                              isCompact: isShortViewport,
+                            ),
+                            SizedBox(height: isShortViewport ? 10.0 : 18.0),
 
                             // 5. Divider "Or continue with" (Persis Referensi Bawah)
                             _buildOrContinueWithSection(),
-                            const SizedBox(height: 12.0),
+                            SizedBox(height: isShortViewport ? 8.0 : 12.0),
 
                             // 6. Tombol Bawah (Shift Pagi & Shift Sore dalam Pill Putih)
                             _buildShiftOptionPills(),
-                            const SizedBox(height: 12.0),
+                            SizedBox(height: isShortViewport ? 8.0 : 12.0),
 
                             // Petunjuk PIN Default
                             Text(
@@ -545,7 +549,7 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
   }
 
   /// 1. Banner Visual Buah Kelapa Asli dengan Bayangan Presisi ke Bawah
-  Widget _buildFreshCoconutHeader() {
+  Widget _buildFreshCoconutHeader({bool isCompact = false}) {
     return Container(
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(30.0)),
@@ -568,7 +572,7 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
           bottom: Radius.circular(30.0),
         ),
         child: SizedBox(
-          height: 205.0,
+          height: isCompact ? 110.0 : 205.0,
           width: double.infinity,
           child: Stack(
             fit: StackFit.expand,
@@ -941,7 +945,9 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
   }
 
   /// 4. Keypad Numerik Kasir Ergonomis
-  Widget _buildTactileKeypadSection() {
+  Widget _buildTactileKeypadSection({bool isCompact = false}) {
+    final rowGap = isCompact ? 6.0 : 10.0;
+    final tileHeight = isCompact ? 38.0 : 50.0;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 320.0),
       child: Column(
@@ -949,30 +955,30 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildKeypadTile('1'),
-              _buildKeypadTile('2'),
-              _buildKeypadTile('3'),
+              _buildKeypadTile('1', height: tileHeight),
+              _buildKeypadTile('2', height: tileHeight),
+              _buildKeypadTile('3', height: tileHeight),
             ],
           ),
-          const SizedBox(height: 10.0),
+          SizedBox(height: rowGap),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildKeypadTile('4'),
-              _buildKeypadTile('5'),
-              _buildKeypadTile('6'),
+              _buildKeypadTile('4', height: tileHeight),
+              _buildKeypadTile('5', height: tileHeight),
+              _buildKeypadTile('6', height: tileHeight),
             ],
           ),
-          const SizedBox(height: 10.0),
+          SizedBox(height: rowGap),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildKeypadTile('7'),
-              _buildKeypadTile('8'),
-              _buildKeypadTile('9'),
+              _buildKeypadTile('7', height: tileHeight),
+              _buildKeypadTile('8', height: tileHeight),
+              _buildKeypadTile('9', height: tileHeight),
             ],
           ),
-          const SizedBox(height: 10.0),
+          SizedBox(height: rowGap),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -980,12 +986,14 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
                 label: 'C',
                 color: const Color(0xFFDC2626),
                 onTap: _onClearPressed,
+                height: tileHeight,
               ),
-              _buildKeypadTile('0'),
+              _buildKeypadTile('0', height: tileHeight),
               _buildActionTile(
                 icon: Icons.backspace_outlined,
                 color: const Color(0xFF334155),
                 onTap: _onBackspacePressed,
+                height: tileHeight,
               ),
             ],
           ),
@@ -994,10 +1002,10 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
     );
   }
 
-  Widget _buildKeypadTile(String digit) {
+  Widget _buildKeypadTile(String digit, {double height = 50.0}) {
     return Container(
       width: 72.0,
-      height: 50.0,
+      height: height,
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.92),
         borderRadius: BorderRadius.circular(18.0),
@@ -1034,10 +1042,11 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
     IconData? icon,
     required Color color,
     required VoidCallback onTap,
+    double height = 50.0,
   }) {
     return Container(
       width: 72.0,
-      height: 50.0,
+      height: height,
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.85),
         borderRadius: BorderRadius.circular(18.0),
@@ -1067,8 +1076,8 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
 
   /// 5. Garis Pembagi "Or continue with" (Persis Referensi Bawah)
   Widget _buildOrContinueWithSection() {
-    return Row(
-      children: const [
+    return const Row(
+      children: [
         Expanded(child: Divider(color: Color(0xFF166534), thickness: 0.8)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12.0),
@@ -1212,7 +1221,7 @@ class CoconutArtPainter extends CustomPainter {
 
     // 2. Buah Kelapa Muda Utama di Tengah (Bulat Segar Hijau)
     final coconutCenter = Offset(size.width * 0.5, 68.0);
-    final coconutRadius = 44.0;
+    const coconutRadius = 44.0;
 
     // Bayangan kelapa
     final shadowPaint = Paint()
@@ -1225,15 +1234,15 @@ class CoconutArtPainter extends CustomPainter {
     );
 
     // Gradasi kulit kelapa muda segar
-    final coconutGradient = RadialGradient(
-      center: const Alignment(-0.35, -0.35),
-      colors: const [
+    const coconutGradient = RadialGradient(
+      center: Alignment(-0.35, -0.35),
+      colors: [
         Color(0xFF86EFAC), // Highlight hijau muda
         Color(0xFF22C55E), // Hijau kelapa segar
         Color(0xFF15803D), // Hijau bayangan bawah
         Color(0xFF14532D),
       ],
-      stops: const [0.0, 0.45, 0.85, 1.0],
+      stops: [0.0, 0.45, 0.85, 1.0],
     );
 
     final coconutPaint = Paint()
@@ -1256,7 +1265,7 @@ class CoconutArtPainter extends CustomPainter {
 
     // 3. Kelapa Muda Belah di Sebelah Kanan (Menampilkan Daging Kelapa & Air Segar)
     final halfCenter = Offset(size.width * 0.8, 80.0);
-    final halfRadius = 38.0;
+    const halfRadius = 38.0;
 
     // Kulit luar hijau
     final greenShellPaint = Paint()..color = const Color(0xFF15803D);
@@ -1271,8 +1280,8 @@ class CoconutArtPainter extends CustomPainter {
     canvas.drawCircle(halfCenter, halfRadius - 7, meatPaint);
 
     // Air kelapa segar di tengah
-    final waterGradient = RadialGradient(
-      colors: const [
+    const waterGradient = RadialGradient(
+      colors: [
         Color(0xFFE0F2FE), // Biru bening air kelapa
         Color(0xFFBAE6FD),
       ],
@@ -1285,11 +1294,11 @@ class CoconutArtPainter extends CustomPainter {
 
     // 4. Buah Kelapa Utuh Kedua di Sebelah Kiri
     final leftCenter = Offset(size.width * 0.2, 75.0);
-    final leftRadius = 36.0;
+    const leftRadius = 36.0;
 
-    final leftCoconutGradient = RadialGradient(
-      center: const Alignment(-0.3, -0.3),
-      colors: const [Color(0xFF4ADE80), Color(0xFF16A34A), Color(0xFF14532D)],
+    const leftCoconutGradient = RadialGradient(
+      center: Alignment(-0.3, -0.3),
+      colors: [Color(0xFF4ADE80), Color(0xFF16A34A), Color(0xFF14532D)],
     );
     final leftPaint = Paint()
       ..shader = leftCoconutGradient.createShader(

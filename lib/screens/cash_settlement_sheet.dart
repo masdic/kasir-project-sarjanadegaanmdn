@@ -47,7 +47,8 @@ class CashSettlementSheet extends StatefulWidget {
 
 class _CashSettlementSheetState extends State<CashSettlementSheet> {
   bool _isLoading = true;
-  int _initialCash = 100000; // Default modal awal uang kembalian kasir (Rp 100.000)
+  int _initialCash =
+      100000; // Default modal awal uang kembalian kasir (Rp 100.000)
   Map<String, dynamic> _data = {};
   List<Expense> _expenses = [];
 
@@ -101,10 +102,28 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
   }
 
   String _formatDateHuman(DateTime dt) {
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const days = [
+      'Minggu',
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu'
+    ];
     const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember'
     ];
     final dayName = days[dt.weekday % 7];
     final monthName = months[dt.month - 1];
@@ -118,13 +137,15 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: const [
-            Icon(Icons.account_balance_wallet_rounded, color: _primaryDark, size: 22),
+        title: const Row(
+          children: [
+            Icon(Icons.account_balance_wallet_rounded,
+                color: _primaryDark, size: 22),
             SizedBox(width: 8),
             Text(
               'Ubah Modal Awal Kasir',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textDark),
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w800, color: _textDark),
             ),
           ],
         ),
@@ -174,7 +195,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
             style: ElevatedButton.styleFrom(
               backgroundColor: _primaryGreen,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Simpan'),
           ),
@@ -203,14 +225,19 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: const [
-              Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFEF4444), size: 22),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.remove_circle_outline_rounded,
+                  color: Color(0xFFEF4444), size: 22),
               SizedBox(width: 8),
               Text(
                 'Catat Pengeluaran Lapak',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textDark),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _textDark),
               ),
             ],
           ),
@@ -224,23 +251,41 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                   style: TextStyle(fontSize: 12, color: _textMuted),
                 ),
                 const SizedBox(height: 14),
-                const Text('Kategori Pengeluaran', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textDark)),
+                const Text('Kategori Pengeluaran',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark)),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
                   value: selectedCategory,
-                  items: categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat, style: const TextStyle(fontSize: 13)))).toList(),
+                  items: categories
+                      .map((cat) => DropdownMenuItem(
+                          value: cat,
+                          child:
+                              Text(cat, style: const TextStyle(fontSize: 13))))
+                      .toList(),
                   onChanged: (val) {
-                    if (val != null) setDialogState(() => selectedCategory = val);
+                    if (val != null) {
+                      setDialogState(() => selectedCategory = val);
+                    }
                   },
                   decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _borderColor)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: _borderColor)),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Nominal Pengeluaran (Rp)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textDark)),
+                const Text('Nominal Pengeluaran (Rp)',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: amountController,
@@ -249,23 +294,33 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                   decoration: InputDecoration(
                     prefixText: 'Rp ',
                     hintText: '10000',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _borderColor)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: _borderColor)),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Catatan / Keterangan (Opsional)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textDark)),
+                const Text('Catatan / Keterangan (Opsional)',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: notesController,
                   decoration: InputDecoration(
                     hintText: 'Misal: Beli 1 sak es batu kristal',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _borderColor)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: _borderColor)),
                   ),
                 ),
               ],
@@ -281,7 +336,9 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                 final nominal = int.tryParse(amountController.text) ?? 0;
                 if (nominal <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Nominal harus lebih dari 0!'), backgroundColor: Colors.red),
+                    const SnackBar(
+                        content: Text('Nominal harus lebih dari 0!'),
+                        backgroundColor: Colors.red),
                   );
                   return;
                 }
@@ -291,16 +348,20 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                   category: selectedCategory,
                   amount: nominal,
                   outletCode: _outletCode,
-                  notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
+                  notes: notesController.text.trim().isEmpty
+                      ? null
+                      : notesController.text.trim(),
                 );
                 await DatabaseHelper.instance.insertExpense(newExpense);
-                unawaited(SupabaseSyncService.instance.syncNow(currentOutletCode: _outletCode));
+                unawaited(SupabaseSyncService.instance
+                    .syncNow(currentOutletCode: _outletCode));
                 _loadData();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primaryGreen,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               child: const Text('Simpan Biaya'),
             ),
@@ -318,8 +379,10 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: const Text('Hapus Catatan Biaya?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('Hapus Catatan Biaya?',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,12 +407,18 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
               ),
               if (errMsg != null) ...[
                 const SizedBox(height: 8),
-                Text(errMsg!, style: TextStyle(color: Colors.red.shade700, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(errMsg!,
+                    style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700)),
               ],
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal')),
             ElevatedButton(
               onPressed: () {
                 if (pinCtrl.text != ownerPinCode) {
@@ -358,7 +427,9 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                 }
                 Navigator.pop(ctx, true);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade700,
+                  foregroundColor: Colors.white),
               child: const Text('Hapus Biaya'),
             ),
           ],
@@ -376,7 +447,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
   void _shareToWhatsApp() {
     final now = DateTime.now();
     final dateStr = _formatDateHuman(now);
-    final initialCashStr = _formatRupiah(_data['initialCash'] as int? ?? _initialCash);
+    final initialCashStr =
+        _formatRupiah(_data['initialCash'] as int? ?? _initialCash);
     final cashStr = _formatRupiah(_data['cashRevenue'] as int? ?? 0);
     final qrisStr = _formatRupiah(_data['qrisRevenue'] as int? ?? 0);
     final totalRevStr = _formatRupiah(_data['totalRevenue'] as int? ?? 0);
@@ -390,7 +462,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
     buffer.writeln('📅 Tanggal: $dateStr');
     buffer.writeln('🏪 Lokasi: ${widget.branchName}');
     buffer.writeln('⏰ Shift: Shift ${widget.shiftName}');
-    buffer.writeln('👤 Kasir: ${widget.isOwner ? 'Mas Dicky (Owner)' : 'Staf Kasir Lapak'}');
+    buffer.writeln(
+        '👤 Kasir: ${widget.isOwner ? 'Mas Dicky (Owner)' : 'Staf Kasir Lapak'}');
     buffer.writeln('────────────────────────────────');
     buffer.writeln('💰 *PERHITUNGAN KAS & SETORAN FISIK:*');
     buffer.writeln('  • Modal Awal Laci  : $initialCashStr');
@@ -409,8 +482,10 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
       buffer.writeln('────────────────────────────────');
       buffer.writeln('💸 *RINCIAN PENGELUARAN LAPAK HARI INI:*');
       for (final exp in _expenses) {
-        final note = exp.notes != null && exp.notes!.isNotEmpty ? ' (${exp.notes})' : '';
-        buffer.writeln('  - ${exp.category}: ${_formatRupiah(exp.amount)}$note');
+        final note =
+            exp.notes != null && exp.notes!.isNotEmpty ? ' (${exp.notes})' : '';
+        buffer
+            .writeln('  - ${exp.category}: ${_formatRupiah(exp.amount)}$note');
       }
     }
 
@@ -418,7 +493,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
     buffer.writeln('🥥 *STOK BAHAN BAKU:*');
     buffer.writeln('  • Sisa Stok Kelapa Butir: $coconutStock Butir');
     buffer.writeln('────────────────────────────────');
-    buffer.writeln('_Laporan otomatis dari Sistem Kasir POS Sarjana Degan Madiun_');
+    buffer.writeln(
+        '_Laporan otomatis dari Sistem Kasir POS Sarjana Degan Madiun_');
 
     final messageText = buffer.toString();
 
@@ -430,11 +506,13 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: const [
-            Icon(Icons.check_circle_rounded, color: Color(0xFF22C55E), size: 24),
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle_rounded,
+                color: Color(0xFF22C55E), size: 24),
             SizedBox(width: 8),
-            Text('Laporan Berhasil Disusun!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text('Laporan Berhasil Disusun!',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ],
         ),
         content: Column(
@@ -457,7 +535,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
               child: SingleChildScrollView(
                 child: Text(
                   messageText,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: _textDark),
+                  style: const TextStyle(
+                      fontFamily: 'monospace', fontSize: 11, color: _textDark),
                 ),
               ),
             ),
@@ -473,7 +552,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('✅ Teks disalin! Silakan buka aplikasi WhatsApp dan Paste.'),
+                  content: Text(
+                      '✅ Teks disalin! Silakan buka aplikasi WhatsApp dan Paste.'),
                   backgroundColor: _primaryDark,
                   behavior: SnackBarBehavior.floating,
                 ),
@@ -484,7 +564,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF25D366),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
           ),
         ],
@@ -529,7 +610,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
 
                   // ── Header Modal ─────────────────────────────────────────
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     child: Row(
                       children: [
                         Container(
@@ -538,7 +620,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                             color: _primaryMint,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.calculate_rounded, color: _primaryDark, size: 22),
+                          child: const Icon(Icons.calculate_rounded,
+                              color: _primaryDark, size: 22),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -555,14 +638,16 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                               ),
                               Text(
                                 '${widget.branchName} • Shift ${widget.shiftName} • ${_formatDateHuman(DateTime.now())}',
-                                style: const TextStyle(fontSize: 11, color: _textMuted),
+                                style: const TextStyle(
+                                    fontSize: 11, color: _textMuted),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close_rounded, color: _textMuted),
+                          icon: const Icon(Icons.close_rounded,
+                              color: _textMuted),
                         ),
                       ],
                     ),
@@ -609,8 +694,10 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _textDark,
                             side: const BorderSide(color: _borderColor),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -622,13 +709,15 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                             icon: const Icon(Icons.send_rounded, size: 18),
                             label: const Text(
                               'Kirim Rekap ke WA Mas Dicky',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 13),
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF25D366),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
                               elevation: 0,
                             ),
                           ),
@@ -672,8 +761,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
+              const Row(
+                children: [
                   Icon(Icons.payments_rounded, color: Colors.white, size: 18),
                   SizedBox(width: 6),
                   Text(
@@ -695,7 +784,10 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                 ),
                 child: const Text(
                   'Wajib Pas',
-                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -724,7 +816,10 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                 Expanded(
                   child: Text(
                     'Rumus: Modal Awal (${_formatRupiah(initial)}) + Tunai (${_formatRupiah(cash)}) - Biaya (${_formatRupiah(exp)})',
-                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -836,44 +931,60 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(
+                    color: iconBg, borderRadius: BorderRadius.circular(8)),
                 child: Icon(icon, color: iconColor, size: 16),
               ),
               if (actionLabel != null && onAction != null)
                 GestureDetector(
                   onTap: onAction,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: _primaryMint,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       actionLabel,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primaryDark),
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: _primaryDark),
                     ),
                   ),
                 ),
               if (badgeText != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     badgeText,
-                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: _textMuted),
+                    style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textMuted),
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(title, style: const TextStyle(fontSize: 11, color: _textMuted, fontWeight: FontWeight.w600)),
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 11,
+                  color: _textMuted,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
-          Text(amount, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textDark)),
+          Text(amount,
+              style: const TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w800, color: _textDark)),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 10, color: _textMuted)),
+          Text(subtitle,
+              style: const TextStyle(fontSize: 10, color: _textMuted)),
         ],
       ),
     );
@@ -894,19 +1005,25 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
+              const Row(
+                children: [
                   Icon(Icons.receipt_long_rounded, size: 16, color: _textDark),
                   SizedBox(width: 6),
                   Text(
                     'Rincian Pengeluaran Kas Kecil Hari Ini',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _textDark),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark),
                   ),
                 ],
               ),
               Text(
                 'Total: ${_formatRupiah(_data['totalExpenses'] as int? ?? 0)}',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFDC2626)),
               ),
             ],
           ),
@@ -915,9 +1032,10 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 20),
               alignment: Alignment.center,
-              child: Column(
-                children: const [
-                  Icon(Icons.check_circle_outline_rounded, size: 28, color: _primaryGreen),
+              child: const Column(
+                children: [
+                  Icon(Icons.check_circle_outline_rounded,
+                      size: 28, color: _primaryGreen),
                   SizedBox(height: 6),
                   Text(
                     'Belum ada pengeluaran kas kecil hari ini.',
@@ -935,7 +1053,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _expenses.length,
-              separatorBuilder: (_, __) => const Divider(height: 8, color: _borderColor),
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 8, color: _borderColor),
               itemBuilder: (ctx, i) {
                 final exp = _expenses[i];
                 return Padding(
@@ -948,7 +1067,8 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                           color: const Color(0xFFFEE2E2),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.remove, size: 14, color: Color(0xFFDC2626)),
+                        child: const Icon(Icons.remove,
+                            size: 14, color: Color(0xFFDC2626)),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -957,21 +1077,30 @@ class _CashSettlementSheetState extends State<CashSettlementSheet> {
                           children: [
                             Text(
                               exp.category,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textDark),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textDark),
                             ),
                             if (exp.notes != null && exp.notes!.isNotEmpty)
-                              Text(exp.notes!, style: const TextStyle(fontSize: 10.5, color: _textMuted)),
+                              Text(exp.notes!,
+                                  style: const TextStyle(
+                                      fontSize: 10.5, color: _textMuted)),
                           ],
                         ),
                       ),
                       Text(
                         _formatRupiah(exp.amount),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFDC2626)),
                       ),
                       const SizedBox(width: 6),
                       IconButton(
                         tooltip: 'Hapus Biaya (PIN Owner)',
-                        icon: const Icon(Icons.delete_outline_rounded, size: 16, color: _textMuted),
+                        icon: const Icon(Icons.delete_outline_rounded,
+                            size: 16, color: _textMuted),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: () => _confirmDeleteExpenseWithOwnerPin(exp),

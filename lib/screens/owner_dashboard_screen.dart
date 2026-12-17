@@ -1835,10 +1835,32 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildBranchFilterBar(),
-        Text(
-          'Kelola Harga Jual, Modal & Stok • $_selectedBranchLabel',
-          style: const TextStyle(
-              fontSize: 16, fontWeight: FontWeight.w800, color: _navyDark),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Kelola Produk, HPP & Stok • $_selectedBranchLabel',
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _navyDark),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Atur Logika Kelapa',
+              onPressed: _showCoconutRecipeDialog,
+              icon: const Icon(Icons.science_outlined, color: _emeraldDark),
+            ),
+            ElevatedButton.icon(
+              onPressed: _showAddProductDialog,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Tambah Produk'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _emeraldDark,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         ..._products.map((p) {
@@ -1865,16 +1887,273 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 'Jual: ${_rp(p.price)} • Modal: ${_rp(p.costPrice)} • Untung: ${_rp(margin)} • Stok: ${p.stock} ${p.unit}',
                 style: const TextStyle(fontSize: 11.5),
               ),
-              trailing: IconButton(
-                onPressed: () => _showEditProductDialog(p),
-                icon: const Icon(Icons.edit_rounded, color: _emeraldDark),
-                tooltip: 'Ubah Harga & Stok',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: () => _showEditProductDialog(p),
+                    icon: const Icon(Icons.edit_rounded, color: _emeraldDark),
+                    tooltip: 'Ubah Harga & Stok',
+                  ),
+                  IconButton(
+                    onPressed: () => _confirmDeleteProduct(p),
+                    icon: const Icon(Icons.delete_outline_rounded,
+                        color: Colors.red),
+                    tooltip: 'Nonaktifkan Produk',
+                  ),
+                ],
               ),
             ),
           );
         }),
       ],
     );
+  }
+
+  Future<void> _showCoconutRecipeDialog() async {
+    final db = DatabaseHelper.instance;
+    final coconutCostText =
+        await db.getSetting('hpp_kelapa_per_butir') ?? '9500';
+    final yieldText =
+        await db.getSetting('coconut_cups_per_unit') ?? '3';
+    final overheadText =
+        await db.getSetting('hpp_overhead_per_cup') ?? '0';
+    final coconutCostCtrl =
+        TextEditingController(text: coconutCostText);
+    final yieldCtrl = TextEditingController(text: yieldText);
+    final overheadCtrl = TextEditingController(text: overheadText);
+
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Logika HPP Kelapa',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: coconutCostCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'HPP 1 butir kelapa (Rp)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: yieldCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Hasil cup per 1 kelapa',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: overheadCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Tambahan HPP per cup (Rp)',
+                  helperText:
+                      'Cup, sedotan, gula, es, atau bahan tambahan.',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final coconutCost =
+                  int.tryParse(coconutCostCtrl.text.trim()) ?? 0;
+              final cupsPerCoconut =
+                  int.tryParse(yieldCtrl.text.trim()) ?? 3;
+              final overhead =
+                  int.tryParse(overheadCtrl.text.trim()) ?? 0;
+              if (coconutCost < 0 ||
+                  cupsPerCoconut <= 0 ||
+                  overhead < 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                        'HPP kelapa tidak boleh negatif; hasil cup minimal 1.'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
+              await db.setSetting(
+                  'hpp_kelapa_per_butir', coconutCost.toString());
+              await db.setSetting(
+                  'coconut_cups_per_unit',
+                  cupsPerCoconut.toString());
+              await db.setSetting(
+                  'hpp_overhead_per_cup', overhead.toString());
+
+              final cupCost =
+                  ((coconutCost / cupsPerCoconut).ceil() + overhead);
+              for (final product in _products) {
+                final isCoconutProduct = product.unit == 'Butir';
+                final isCupProduct =
+                    product.category.toLowerCase().contains('cup') ||
+                    product.category.toLowerCase().contains('es');
+                if (isCoconutProduct) {
+                  await db.updateProduct(
+                    product.copyWith(costPrice: coconutCost),
+                    outletCode: _selectedBranch,
+                  );
+                } else if (isCupProduct) {
+                  await db.updateProduct(
+                    product.copyWith(costPrice: cupCost),
+                    outletCode: _selectedBranch,
+                  );
+                }
+              }
+
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _loadOwnerData();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                        'Logika HPP disimpan. HPP cup = $cupCost'),
+                    backgroundColor: _emeraldDark,
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _emeraldDark,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Simpan Logika'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showAddProductDialog() async {
+    final codeCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final categoryCtrl =
+        TextEditingController(text: 'Es Degan Cup');
+    final priceCtrl = TextEditingController(text: '6000');
+    final costCtrl = TextEditingController(text: '2000');
+    final stockCtrl = TextEditingController(text: '0');
+    final unitCtrl = TextEditingController(text: 'Cup');
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tambah Produk'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: codeCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Kode Produk')),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: nameCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Nama Produk')),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: categoryCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Kategori')),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'Harga Jual')),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: costCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'HPP / Harga Modal')),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: stockCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'Stok Awal')),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: unitCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Satuan')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () async {
+              final code = codeCtrl.text.trim();
+              final name = nameCtrl.text.trim();
+              if (code.isEmpty || name.isEmpty) return;
+              await DatabaseHelper.instance.insertProduct(Product(
+                productCode: code,
+                name: name,
+                category: categoryCtrl.text.trim(),
+                price: int.tryParse(priceCtrl.text.trim()) ?? 0,
+                costPrice: int.tryParse(costCtrl.text.trim()) ?? 0,
+                stock: int.tryParse(stockCtrl.text.trim()) ?? 0,
+                unit: unitCtrl.text.trim(),
+                isActive: true,
+              ));
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _loadOwnerData();
+            },
+            child: const Text('Simpan Produk'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteProduct(Product product) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nonaktifkan Produk'),
+        content: Text(
+            'Produk "${product.name}" akan disembunyikan dari kasir tanpa menghapus riwayat transaksi.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Nonaktifkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await DatabaseHelper.instance.deleteProduct(product.id!);
+      await _loadOwnerData();
+    }
   }
 
   void _showEditProductDialog(Product prod) {

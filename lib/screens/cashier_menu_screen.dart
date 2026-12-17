@@ -134,14 +134,14 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
           SoundService.instance.playTransactionChime();
         }
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _showPendingTransfersPopup();
+          if (mounted) unawaited(_showPendingTransfersPopup());
         });
       }
     }
   }
 
-  void _showPendingTransfersPopup() {
-    showDialog(
+  Future<void> _showPendingTransfersPopup() async {
+    await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
@@ -379,8 +379,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
     );
   }
 
-  void _openCashSettlement() {
-    CashSettlementSheet.show(
+  Future<void> _openCashSettlement() async {
+    await CashSettlementSheet.show(
       context,
       branchName: widget.branchName,
       shiftName: widget.shiftName,
@@ -671,27 +671,33 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SARJANA DEGAN',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: _textDark,
-                      letterSpacing: -0.3,
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SARJANA DEGAN',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: _textDark,
+                        letterSpacing: -0.3,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Madiun POS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: _primaryGreen,
+                    Text(
+                      'Madiun POS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _primaryGreen,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -727,13 +733,19 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
                       setState(() => _selectedNavIndex = 0);
                     } else if (i == 3) {
                       // Index 3 = Distribusi Kelapa → buka Pop-up Kiriman Kelapa
-                      _showPendingTransfersPopup();
+                      await _showPendingTransfersPopup();
+                      if (!mounted) return;
+                      setState(() => _selectedNavIndex = 0);
                     } else if (i == 4) {
                       // Index 4 = Buku Kas & Biaya → buka Sheet Hitung Kas & Setoran
-                      _openCashSettlement();
+                      await _openCashSettlement();
+                      if (!mounted) return;
+                      setState(() => _selectedNavIndex = 0);
                     } else if (i == 5) {
                       // Index 5 = Pengaturan → tampilkan sub-menu logout
-                      _showSettingsPanel();
+                      await _showSettingsPanel();
+                      if (!mounted) return;
+                      setState(() => _selectedNavIndex = 0);
                     }
                   },
                   borderRadius: BorderRadius.circular(999),
@@ -857,124 +869,127 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
   //  2. TOP APPLICATION BAR
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildTopBar(bool isWide) {
-    final screenW = MediaQuery.sizeOf(context).width;
-    final isCompact = screenW < 640;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 600;
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 20, vertical: 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: _borderColor)),
-      ),
-      child: Row(
-        children: [
-          // Tombol Drawer untuk Layar Mobile
-          if (!isWide)
-            Builder(
-              builder: (ctx) => IconButton(
-                onPressed: () => Scaffold.of(ctx).openDrawer(),
-                icon: const Icon(Icons.menu_rounded, color: _textDark),
-                tooltip: 'Buka Menu',
-              ),
-            ),
-
-          // Search Bar
-          Expanded(
-            child: Container(
-              height: 42,
-              constraints: const BoxConstraints(maxWidth: 420),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: _borderColor),
-              ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 12),
-                  const Icon(Icons.search, size: 17, color: _textMuted),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
-                      style: const TextStyle(fontSize: 12.5, color: _textDark),
-                      decoration: InputDecoration(
-                        hintText: isCompact ? 'Cari menu...' : 'Cari menu Sarjana Degan...',
-                        hintStyle: const TextStyle(fontSize: 12.5, color: _textMuted),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
+        return Container(
+          padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 20, vertical: 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: _borderColor)),
+          ),
+          child: Row(
+            children: [
+              // Tombol Drawer untuk Layar Mobile
+              if (!isWide)
+                Builder(
+                  builder: (ctx) => IconButton(
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    icon: const Icon(Icons.menu_rounded, color: _textDark),
+                    tooltip: 'Buka Menu',
                   ),
-                  if (_searchQuery.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 16, color: _textMuted),
-                      onPressed: () => setState(() => _searchQuery = ''),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  const SizedBox(width: 8),
-                ],
+                ),
+
+              // Search Bar
+              Expanded(
+                child: Container(
+                  height: 42,
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 12),
+                      const Icon(Icons.search, size: 17, color: _textMuted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+                          style: const TextStyle(fontSize: 12.5, color: _textDark),
+                          decoration: InputDecoration(
+                            hintText: isCompact ? 'Cari menu...' : 'Cari menu Sarjana Degan...',
+                            hintStyle: const TextStyle(fontSize: 12.5, color: _textMuted),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                      if (_searchQuery.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 16, color: _textMuted),
+                          onPressed: () => setState(() => _searchQuery = ''),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
               ),
-            ),
+
+              const SizedBox(width: 8),
+
+              // Badge Shift
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _primaryMint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  isCompact ? widget.shiftName : 'Shift ${widget.shiftName}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: _primaryDark,
+                  ),
+                ),
+              ),
+
+              if (!isCompact) ...[
+                const SizedBox(width: 8),
+                Text(
+                  _formatTime(_now),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: _textDark,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton.icon(
+                  onPressed: _showPaymentSuccessDialog,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _textDark,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    elevation: 0,
+                  ),
+                  icon: const Icon(Icons.receipt_long, size: 15),
+                  label: const Text('Contoh Struk', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ),
+              ] else ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: _showPaymentSuccessDialog,
+                  tooltip: 'Contoh Struk',
+                  icon: const Icon(Icons.receipt_long, size: 19, color: _textDark),
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFFF1F5F9),
+                  ),
+                ),
+              ],
+            ],
           ),
-
-          const SizedBox(width: 8),
-
-          // Badge Shift
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: _primaryMint,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              isCompact ? widget.shiftName : 'Shift ${widget.shiftName}',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: _primaryDark,
-              ),
-            ),
-          ),
-
-          if (!isCompact) ...[
-            const SizedBox(width: 8),
-            Text(
-              _formatTime(_now),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: _textDark,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(width: 10),
-            ElevatedButton.icon(
-              onPressed: _showPaymentSuccessDialog,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _textDark,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.receipt_long, size: 15),
-              label: const Text('Contoh Struk', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-            ),
-          ] else ...[
-            const SizedBox(width: 4),
-            IconButton(
-              onPressed: _showPaymentSuccessDialog,
-              tooltip: 'Contoh Struk',
-              icon: const Icon(Icons.receipt_long, size: 19, color: _textDark),
-              style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFF1F5F9),
-              ),
-            ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1608,8 +1623,8 @@ class _CashierMenuScreenState extends State<CashierMenuScreen> {
   }
 
   // ── Panel Pengaturan (Bottom Sheet) ─────────────────────────────────────────
-  void _showSettingsPanel() {
-    showModalBottomSheet(
+  Future<void> _showSettingsPanel() async {
+    await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,

@@ -1,3 +1,6 @@
+
+
+
 # ZettBOT Gateway: Sistem Arsitek & Mentor Coding (by Zettbos)
 ================================================================================
 STATUS LISENSI: AKTIF (VERIFIED)
